@@ -38,7 +38,7 @@ const applySky = () => {
   Sky.setOrb(0.64 + 0.22 * p, 0.86 + 0.06 * Math.sin(Math.PI * p), isMoon);
   nightNow = phase === 'night';
   starsOut = phase !== 'day';
-  mascot.classList.toggle('sleeping', nightNow && !mascot.classList.contains('reading'));
+  mascot.classList.toggle('sleeping', nightNow);
   const w = override.weather === 'auto' ? realWeather : { clear: { cloud: 0.05, precip: 'none' }, clouds: { cloud: 0.95, precip: 'none' }, snow: { cloud: 0.8, precip: 'snow' }, rain: { cloud: 0.95, precip: 'rain' } }[override.weather];
   Sky.setWeather(w);
   mascot.classList.toggle('rainy', w.precip === 'rain');
@@ -791,57 +791,6 @@ const startNewYear = () => {
   tick();
   setInterval(tick, 1000);
 };
-
-// ── Хичээл хийх цаг хэмжигч: 25 минут төвлөрөөд 5 минут амарна. Хичээлийн үеэр муур ном уншина ──
-const FOCUS_SECONDS = Number(params.get('focus')) || 25 * 60;
-const BREAK_SECONDS = Number(params.get('break')) || 5 * 60;
-const timer = { mode: 'focus', left: FOCUS_SECONDS, endsAt: null, interval: null, rounds: 0 };
-const PAGE_TITLE = document.title;
-const renderTimer = () => {
-  const running = timer.endsAt !== null;
-  const total = timer.mode === 'focus' ? FOCUS_SECONDS : BREAK_SECONDS;
-  const text = `${String(Math.floor(timer.left / 60)).padStart(2, '0')}:${String(timer.left % 60).padStart(2, '0')}`;
-  $('#timerTime').textContent = text;
-  $('#timerLabel').textContent = timer.mode === 'focus' ? 'Хичээл хийх цаг' : 'Амрах цаг';
-  $('#timerSub').textContent = timer.rounds ? `Өнөөдөр ${timer.rounds} удаа төвлөрлөө ✦` : '25 минут төвлөр, 5 минут амар';
-  $('#timerRing').style.strokeDashoffset = String(176 * (timer.left / total));
-  $('#timerToggle').textContent = running ? '❚❚' : '▶';
-  $('#timerToggle').setAttribute('aria-label', running ? 'Түр зогсоох' : 'Эхлүүлэх');
-  $('#timer').classList.toggle('running', running);
-  $('#timer').classList.toggle('resting', timer.mode === 'break');
-  mascot.classList.toggle('reading', running && timer.mode === 'focus');
-  mascot.classList.toggle('sleeping', nightNow && !mascot.classList.contains('reading'));
-  document.title = running ? `${text} · ${timer.mode === 'focus' ? 'хичээл' : 'амралт'}` : PAGE_TITLE;
-};
-const stopTimer = () => { clearInterval(timer.interval); timer.interval = null; timer.endsAt = null; };
-const startTimer = () => {
-  timer.endsAt = Date.now() + timer.left * 1000;
-  clearInterval(timer.interval);
-  // Дуусах цагаас тооцно: утас түгжигдээд буцаж ирэхэд ч зөв харуулна
-  timer.interval = setInterval(() => {
-    timer.left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
-    if (timer.left > 0) { renderTimer(); return; }
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    mascotBounce();
-    if (timer.mode === 'focus') {
-      timer.rounds += 1; timer.mode = 'break'; timer.left = BREAK_SECONDS;
-      mascotSay('цаг боллоо, жаахан амраарай ✦');
-      startTimer();
-    } else {
-      timer.mode = 'focus'; timer.left = FOCUS_SECONDS;
-      stopTimer();
-      mascotSay('за, үргэлжлүүлэх үү? ✦');
-    }
-    renderTimer();
-  }, 250);
-  renderTimer();
-};
-$('#timerToggle').addEventListener('click', () => {
-  if (timer.endsAt === null) startTimer();
-  else { timer.left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000)); stopTimer(); renderTimer(); }
-});
-$('#timerReset').addEventListener('click', () => { stopTimer(); timer.mode = 'focus'; timer.left = FOCUS_SECONDS; renderTimer(); });
-renderTimer();
 
 // ── Онцгой өдрүүд (?special=birthday гэж урьдчилж үзэж болно) ──
 const SPECIAL_DAYS = [
