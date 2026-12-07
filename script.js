@@ -14,6 +14,8 @@ const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)
 
 // ── Тэнгэр: цаг, цаг агаараас хамаарна ──
 let sun = { rise: 7 * 60, set: 16 * 60 + 40 };
+let nightNow = false; // шөнө муур унтана (хичээл хийж байгаа үед биш)
+let starsOut = true; // од харагдах цаг (өдрөөс бусад үе)
 let realWeather = { cloud: 0.25, precip: 'none' };
 const override = { phase: 'auto', weather: 'auto' };
 const moonPhase = () => {
@@ -34,9 +36,13 @@ const applySky = () => {
   p = Math.max(0, Math.min(1, p));
   Sky.setPhase(phase);
   Sky.setOrb(0.64 + 0.22 * p, 0.86 + 0.06 * Math.sin(Math.PI * p), isMoon);
-  mascot.classList.toggle('sleeping', phase === 'night');
+  nightNow = phase === 'night';
+  starsOut = phase !== 'day';
+  mascot.classList.toggle('sleeping', nightNow && !mascot.classList.contains('reading'));
   const w = override.weather === 'auto' ? realWeather : { clear: { cloud: 0.05, precip: 'none' }, clouds: { cloud: 0.95, precip: 'none' }, snow: { cloud: 0.8, precip: 'snow' }, rain: { cloud: 0.95, precip: 'rain' } }[override.weather];
   Sky.setWeather(w);
+  mascot.classList.toggle('rainy', w.precip === 'rain');
+  mascot.classList.toggle('snowy', w.precip === 'snow');
 };
 Sky.setMoonPhase(moonPhase());
 applySky();
@@ -134,6 +140,16 @@ app.addEventListener('touchcancel', endSwipe);
 
 // ── Зурхай ──
 let storyEntry = null;
+// Өдрийн өнгө: зурхайн азын өнгөөр онцлох өнгийг сольно (цагаан, саарал бол алтлаг хэвээр)
+const applyLuckyColor = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  if (d < 0.12) return;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = Math.round(((max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360);
+  document.documentElement.style.setProperty('--accent-dark', `hsl(${h} ${Math.round(Math.min(95, s * 100 + 15))}% 80%)`);
+  document.documentElement.style.setProperty('--accent-light', `hsl(${h} 58% 40%)`);
+};
 const revealLines = (element, text) => {
   element.textContent = '';
   (text.match(/[^.!?]+[.!?]*\s*/g) || [text]).forEach((sentence, i) => {
@@ -161,6 +177,7 @@ fetch(`horoscope.json?t=${Date.now()}`).then((r) => r.json()).then(({ days }) =>
     $('#tileZodiac').classList.add('small');
   }
   if (entry.lucky) {
+    applyLuckyColor(entry.lucky.hex);
     $('#luckyChip').innerHTML = `Азын тоо <strong>${entry.lucky.number}</strong> · <span class="dot" style="background:${entry.lucky.hex}"></span><strong>${entry.lucky.color}</strong>`;
     $('#tileZodiacSub').textContent = `Азын тоо ${entry.lucky.number} · ${entry.lucky.color}`;
   }
@@ -461,7 +478,7 @@ fetch(WEATHER_URL).then((r) => r.json()).then(({ current, hourly, daily }) => {
   // Тэнгэр жинхэнэ цаг агаар, нар мандах жаргах цагийг дагана
   sun = { rise: toMinutes(daily.sunrise[0].slice(11, 16)), set: toMinutes(daily.sunset[0].slice(11, 16)) };
   realWeather = { cloud: now.cloud, precip: now.precip };
-  mascot.classList.toggle('rainy', now.precip === 'rain');
+  mascot.classList.toggle('cold', current.temperature_2m <= 0); // хүйтэнд ороолттой
   applySky();
   return fetch(UB_URL).then((r) => r.json()).then(({ current: ub }) => {
     const diff = Math.round(current.temperature_2m - ub.temperature_2m);
@@ -649,6 +666,183 @@ $('#replyAgainButton').addEventListener('click', () => {
 // ── Нууц од ──
 $('#secretStar').addEventListener('click', () => $('#secretNote').classList.toggle('hidden'));
 
+// ── Харвадаг од: хааяа од харвана, амжиж дарвал хүсэл бодно ──
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wish = document.createElement('div');
+wish.className = 'wish';
+document.body.appendChild(wish);
+let wishTimer = null;
+const launchStar = () => {
+  if (document.hidden || !starsOut || reduceMotion) return;
+  const star = document.createElement('button');
+  star.type = 'button';
+  star.className = 'shooting-star';
+  star.setAttribute('aria-label', 'Харвасан од');
+  const fromLeft = Math.random() < 0.5;
+  const dx = (fromLeft ? 1 : -1) * (45 + Math.random() * 25);
+  const dy = 16 + Math.random() * 16;
+  star.style.setProperty('--sx', `${fromLeft ? 5 + Math.random() * 28 : 67 + Math.random() * 28}vw`);
+  star.style.setProperty('--sy', `${6 + Math.random() * 22}vh`);
+  star.style.setProperty('--dx', `${dx}vw`);
+  star.style.setProperty('--dy', `${dy}vh`);
+  star.style.setProperty('--a', `${Math.atan2(dy * window.innerHeight, dx * window.innerWidth)}rad`);
+  star.addEventListener('animationend', (event) => { if (event.target === star) star.remove(); });
+  star.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    if (star.classList.contains('caught')) return;
+    star.classList.add('caught');
+    setTimeout(() => star.remove(), 700);
+    let count = 1;
+    try { count = Number(localStorage.getItem('anuujin-stars') || 0) + 1; localStorage.setItem('anuujin-stars', String(count)); } catch { /* хувийн горим */ }
+    wish.innerHTML = `Хүслээ бодоорой ✦<small>${count} дэх од чинь</small>`;
+    wish.classList.remove('show'); void wish.offsetWidth; wish.classList.add('show');
+    clearTimeout(wishTimer);
+    wishTimer = setTimeout(() => wish.classList.remove('show'), 3600);
+    if (!locked) mascotBounce();
+  });
+  document.body.appendChild(star);
+};
+const scheduleStar = (delay) => setTimeout(() => { launchStar(); scheduleStar(35000 + Math.random() * 40000); }, delay);
+scheduleStar(9000);
+
+// ── Шинэ жил: салют, шөнө дунд хүртэлх тоолуур ──
+const startFireworks = () => {
+  const fx = document.createElement('canvas');
+  fx.id = 'fx';
+  document.body.insertBefore(fx, app);
+  const ctx = fx.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  let W = 0, H = 0;
+  const resize = () => { W = window.innerWidth; H = window.innerHeight; fx.width = W * dpr; fx.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  window.addEventListener('resize', resize);
+  resize();
+  const HUES = [42, 18, 335, 200, 275, 150];
+  let sparks = [], rockets = [], last = performance.now(), nextAt = 600;
+  const explode = (x, y, hue, scale) => {
+    const n = Math.round(70 * scale);
+    for (let i = 0; i < n; i++) {
+      // Бөмбөрцөг дээрх санамсаргүй чиглэл: 3D бөмбөг шиг дэлбэрнэ
+      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, q = Math.sqrt(1 - u * u);
+      const speed = (150 + Math.random() * 60) * scale;
+      sparks.push({ x, y, vx: q * Math.cos(t) * speed, vy: u * speed, life: 0, max: 1.1 + Math.random() * 0.7, hue: hue + Math.random() * 24 - 12, size: (1.2 + Math.random() * 1.4) * scale });
+    }
+  };
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (document.hidden) return;
+    const dark = document.body.dataset.scheme !== 'light';
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, .2)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+    nextAt -= dt * 1000;
+    if (nextAt <= 0) {
+      const scale = 0.6 + Math.random() * 0.8;
+      rockets.push({ x: (0.12 + Math.random() * 0.76) * W, y: H + 10, ty: (0.1 + Math.random() * 0.32) * H, hue: HUES[Math.floor(Math.random() * HUES.length)], scale });
+      nextAt = fireworkFast() ? 350 + Math.random() * 600 : 1800 + Math.random() * 2400;
+    }
+    rockets = rockets.filter((r) => {
+      r.y -= (H * 0.9) * dt;
+      ctx.fillStyle = dark ? 'rgba(255, 236, 205, .9)' : `hsl(${r.hue} 80% 55%)`;
+      ctx.beginPath(); ctx.arc(r.x, r.y, 1.6 * r.scale, 0, Math.PI * 2); ctx.fill();
+      if (r.y > r.ty) return true;
+      explode(r.x, r.y, r.hue, r.scale);
+      return false;
+    });
+    sparks = sparks.filter((s) => {
+      s.life += dt;
+      if (s.life >= s.max) return false;
+      s.vx *= 1 - 1.6 * dt; s.vy = s.vy * (1 - 1.6 * dt) + 70 * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      const k = 1 - s.life / s.max;
+      ctx.fillStyle = `hsl(${s.hue} ${dark ? 100 : 85}% ${dark ? 68 : 52}% / ${Math.min(1, k * 1.6)})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.size * (0.5 + k * 0.6), 0, Math.PI * 2); ctx.fill();
+      return true;
+    });
+  };
+  requestAnimationFrame(frame);
+};
+let fastUntil = 0;
+const fireworkFast = () => Date.now() < fastUntil;
+const startNewYear = () => {
+  if (!reduceMotion) startFireworks();
+  const badge = $('#specialBadge');
+  badge.classList.add('countdown');
+  const pad = (n) => String(n).padStart(2, '0');
+  let wasEve = false;
+  const tick = () => {
+    const d = new Date(Date.now() + 8 * 3600000); // Далианы цаг
+    if (d.getUTCMonth() === 0 && d.getUTCDate() === 1) {
+      badge.textContent = 'Шинэ жилийн мэнд ✦';
+      if (wasEve) { // яг шөнө дунд боллоо
+        wasEve = false;
+        fastUntil = Date.now() + 10 * 60000;
+        [0, 700, 1400].forEach((delay) => setTimeout(dropConfetti, delay));
+        if (!locked) { mascotBounce(); mascotSay('Шинэ жилийн мэнд ✦'); }
+      }
+      return;
+    }
+    wasEve = true;
+    const left = Math.max(0, Math.floor((Date.UTC(d.getUTCFullYear() + 1, 0, 1) - 8 * 3600000 - Date.now()) / 1000));
+    const days = Math.floor(left / 86400);
+    badge.textContent = `Шинэ жил хүртэл ${days ? `${days} хоног ` : ''}${pad(Math.floor(left % 86400 / 3600))}:${pad(Math.floor(left % 3600 / 60))}:${pad(left % 60)}`;
+  };
+  tick();
+  setInterval(tick, 1000);
+};
+
+// ── Хичээл хийх цаг хэмжигч: 25 минут төвлөрөөд 5 минут амарна. Хичээлийн үеэр муур ном уншина ──
+const FOCUS_SECONDS = Number(params.get('focus')) || 25 * 60;
+const BREAK_SECONDS = Number(params.get('break')) || 5 * 60;
+const timer = { mode: 'focus', left: FOCUS_SECONDS, endsAt: null, interval: null, rounds: 0 };
+const PAGE_TITLE = document.title;
+const renderTimer = () => {
+  const running = timer.endsAt !== null;
+  const total = timer.mode === 'focus' ? FOCUS_SECONDS : BREAK_SECONDS;
+  const text = `${String(Math.floor(timer.left / 60)).padStart(2, '0')}:${String(timer.left % 60).padStart(2, '0')}`;
+  $('#timerTime').textContent = text;
+  $('#timerLabel').textContent = timer.mode === 'focus' ? 'Хичээл хийх цаг' : 'Амрах цаг';
+  $('#timerSub').textContent = timer.rounds ? `Өнөөдөр ${timer.rounds} удаа төвлөрлөө ✦` : '25 минут төвлөр, 5 минут амар';
+  $('#timerRing').style.strokeDashoffset = String(176 * (timer.left / total));
+  $('#timerToggle').textContent = running ? '❚❚' : '▶';
+  $('#timerToggle').setAttribute('aria-label', running ? 'Түр зогсоох' : 'Эхлүүлэх');
+  $('#timer').classList.toggle('running', running);
+  $('#timer').classList.toggle('resting', timer.mode === 'break');
+  mascot.classList.toggle('reading', running && timer.mode === 'focus');
+  mascot.classList.toggle('sleeping', nightNow && !mascot.classList.contains('reading'));
+  document.title = running ? `${text} · ${timer.mode === 'focus' ? 'хичээл' : 'амралт'}` : PAGE_TITLE;
+};
+const stopTimer = () => { clearInterval(timer.interval); timer.interval = null; timer.endsAt = null; };
+const startTimer = () => {
+  timer.endsAt = Date.now() + timer.left * 1000;
+  clearInterval(timer.interval);
+  // Дуусах цагаас тооцно: утас түгжигдээд буцаж ирэхэд ч зөв харуулна
+  timer.interval = setInterval(() => {
+    timer.left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
+    if (timer.left > 0) { renderTimer(); return; }
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    mascotBounce();
+    if (timer.mode === 'focus') {
+      timer.rounds += 1; timer.mode = 'break'; timer.left = BREAK_SECONDS;
+      mascotSay('цаг боллоо, жаахан амраарай ✦');
+      startTimer();
+    } else {
+      timer.mode = 'focus'; timer.left = FOCUS_SECONDS;
+      stopTimer();
+      mascotSay('за, үргэлжлүүлэх үү? ✦');
+    }
+    renderTimer();
+  }, 250);
+  renderTimer();
+};
+$('#timerToggle').addEventListener('click', () => {
+  if (timer.endsAt === null) startTimer();
+  else { timer.left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000)); stopTimer(); renderTimer(); }
+});
+$('#timerReset').addEventListener('click', () => { stopTimer(); timer.mode = 'focus'; timer.left = FOCUS_SECONDS; renderTimer(); });
+renderTimer();
+
 // ── Онцгой өдрүүд (?special=birthday гэж урьдчилж үзэж болно) ──
 const SPECIAL_DAYS = [
   { key: 'birthday', match: (m, d) => m === 6 && d === 30, badge: 'Төрсөн өдрийн мэнд ✦', title: 'Төрсөн өдрийн мэнд<br /><em>Ануужин минь!</em>', effect: 'confetti', cake: true },
@@ -690,6 +884,7 @@ const dropConfetti = () => {
     }
     // Цасыг 3D тэнгэрээр оруулна
     if (special.effect === 'snow' && override.weather === 'auto') { override.weather = 'snow'; applySky(); }
+    if (special.key === 'newyear') startNewYear();
     if (special.effect === 'confetti') setInterval(() => { if (!locked && current === 0 && !document.hidden) dropConfetti(); }, 4500);
   }
 }

@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=30" />
+    <link rel="stylesheet" href="style.css?v=31" />
   </head>
   <body data-sky="night" data-scheme="dark">
     <canvas id="sky" aria-hidden="true"></canvas>
@@ -163,6 +163,16 @@
         <h2><em>Хичээлийн</em><br />хуваарь</h2>
         <div class="sem-bar"><i id="semBar"></i></div>
         <div class="hero" id="lessonHero"></div>
+        <div class="timer panel" id="timer">
+          <svg class="timer-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28" /><circle class="fg" id="timerRing" cx="32" cy="32" r="28" /></svg>
+          <div class="timer-main">
+            <span class="panel-title" id="timerLabel">Хичээл хийх цаг</span>
+            <strong id="timerTime">25:00</strong>
+            <span class="timer-sub" id="timerSub">25 минут төвлөр, 5 минут амар</span>
+          </div>
+          <button type="button" class="round" id="timerToggle" aria-label="Эхлүүлэх">▶</button>
+          <button type="button" class="round" id="timerReset" aria-label="Эхнээс нь">↺</button>
+        </div>
         <div class="day-tabs" id="dayTabs"></div>
         <div class="lessons" id="lessonList"></div>
       </section>
@@ -204,8 +214,10 @@
       <span class="umbrella" aria-hidden="true"><i></i></span>
       <span class="cat" aria-hidden="true">
         <span class="tail"></span><span class="body"></span>
-        <span class="head"><span class="ear l"></span><span class="ear r"></span><span class="eye l"></span><span class="eye r"></span><span class="blush l"></span><span class="blush r"></span><span class="nose"></span><span class="mouth">ω</span></span>
+        <span class="head"><span class="ear l"></span><span class="ear r"></span><span class="hat"></span><span class="eye l"></span><span class="eye r"></span><span class="blush l"></span><span class="blush r"></span><span class="nose"></span><span class="mouth">ω</span></span>
+        <span class="scarf"></span>
         <span class="paw"></span>
+        <span class="book"></span>
       </span>
     </button>
 
@@ -220,6 +232,6 @@
     </nav>
 
     <script src="sky.js?v=1"></script>
-    <script src="script.js?v=46"></script>
+    <script src="script.js?v=47"></script>
   </body>
 </html>
