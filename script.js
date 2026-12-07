@@ -175,8 +175,8 @@ fetch(`horoscope.json?t=${Date.now()}`).then((r) => r.json()).then(({ days }) =>
 $('#avatar').addEventListener('click', () => $('#avatar').classList.toggle('flipped'));
 
 // ── Дуу: плейлист, YouTube-ээс хайх, өөрийн дуунууд ──
-// Google Cloud дээр авсан "YouTube Data API v3" түлхүүрийг энд тавина. Хоосон үед зөвхөн холбоос буулгаж тоглуулна.
-const YT_API_KEY = '';
+// Google Cloud-ийн "YouTube Data API v3" түлхүүр. Зөвхөн энэ сайтын хаягаас ажиллахаар хязгаарласан тул ил байж болно.
+const YT_API_KEY = 'AIzaSyDyO3UtT3kL3kR4oiSsWe9Wu7jvPn0TeEA';
 const PLAYLIST = [
   { id: 'mS8LtfyQlno', title: 'A-Sound — Одод тэнгэртээ' }, { id: 'lBGATo7wUI0', title: 'Choi Joo — Ахин дахин дурламаар' },
   { id: 'jSVejz83HQ8', title: 'Mo — Өдөр шөнө' }, { id: 'mMfLzzHmN7g', title: 'Choi Joo — Thousand One Flowers' },
