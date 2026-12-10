@@ -209,7 +209,9 @@
           vec2 c = uRect[i].xy, hs = uRect[i].zw * .5;
           float r = uMeta[i].x, press = uMeta[i].y, alpha = uMeta[i].z;
           vec2 p = frag - c; float d = sdf(p, hs, r);
-          if (d > 0.) { col *= 1. - .22 * alpha * exp(-max(0., sdf(p + vec2(0., 10. * uDpr), hs, r)) / (14. * uDpr)); continue; }
+          if (d > 0.) col *= 1. - .22 * alpha * exp(-max(0., sdf(p + vec2(0., 10. * uDpr), hs, r)) / (14. * uDpr));
+          if (d > 1.) continue;
+          float cov = clamp(.5 - d, 0., 1.); // ирмэгийг зөөлрүүлнэ
           vec2 e = vec2(1., 0.);
           vec2 n = normalize(vec2(sdf(p + e.xy, hs, r) - sdf(p - e.xy, hs, r), sdf(p + e.yx, hs, r) - sdf(p - e.yx, hs, r)) + 1e-5);
           float bezel = min((20. + 10. * press) * uDpr, min(hs.x, hs.y));
@@ -225,7 +227,7 @@
           float rim = smoothstep(2.2 * uDpr, 0., -d);
           g += rim * (.25 + .75 * pow(max(0., dot(n, normalize(vec2(-.6, .8)))), 2.)) * .85;
           g += rim * pow(max(0., dot(n, normalize(vec2(.6, -.8)))), 3.) * .3;
-          col = mix(col, g, alpha);
+          col = mix(col, g, alpha * cov);
         }
         gl_FragColor = vec4(col, 1.);
       }`);
@@ -250,10 +252,13 @@
   const forceGlass = params.get('glass') === '1';
   const setGlass = (on) => { Sky.glass = on; document.body.classList.toggle('lg-on', on); };
   setGlass(!lite);
-  const frameTimes = [];
-  let measuredFrom = performance.now() + 2500, perfChecked = forceGlass || lite;
+  // Сүүлийн 120 кадрын дөрөвний нэгээс илүү нь удаан бол эхлээд нарийвчлалыг бууруулна, дараа нь шилийг унтраана
+  const slowFrames = [];
+  let perfFrom = performance.now() + 2000;
+  let frameNo = 0;
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  // Тэнгэр бүдэг, зөөлөн тул дэлгэцийн нягтралаас бага нарийвчлалаар зурж, CSS-ээр томруулна (утсанд 2 дахин хөнгөн)
+  let dpr = Math.min(window.devicePixelRatio || 1, Number(params.get('scale')) || 1);
   let tex = null, fbo = null;
   const resize = () => {
     const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
@@ -279,6 +284,7 @@
 
   // Шилэн хавтан дээр дарахад бага зэрэг хотойно
   const press = new WeakMap();
+  const radiusOf = new WeakMap();
   let pressed = null;
   window.addEventListener('pointerdown', (e) => { pressed = e.target.closest && e.target.closest('.lg'); });
   const release = () => { pressed = null; };
@@ -302,7 +308,8 @@
       const pv = press.get(el) || 0;
       const next = pv + ((el === pressed ? 1 : 0) - pv) * (1 - Math.exp(-dt * 12));
       press.set(el, next);
-      const radius = Math.min(parseFloat(style.borderTopLeftRadius) || 0, b.height / 2, b.width / 2);
+      if (!radiusOf.has(el)) radiusOf.set(el, parseFloat(style.borderTopLeftRadius) || 0);
+      const radius = Math.min(radiusOf.get(el), b.height / 2, b.width / 2);
       glassRects.set([(b.left + b.width / 2) * dpr, H - (b.top + b.height / 2) * dpr, b.width * dpr, b.height * dpr], n * 4);
       glassMeta.set([radius * dpr, next, alpha, 0], n * 4);
       n += 1;
@@ -346,14 +353,18 @@
     const dt = Math.min(0.05, rawDt); last = now;
     time += dt * calm;
     // Хурд хэмжих
-    if (!perfChecked && now > measuredFrom) {
-      frameTimes.push(rawDt);
-      if (frameTimes.length >= 90) {
-        perfChecked = true;
-        frameTimes.sort((a, b) => a - b);
-        if (frameTimes[45] > 1 / 32) { lite = true; setGlass(false); }
+    if (!forceGlass && !lite && now > perfFrom) {
+      slowFrames.push(rawDt > 1 / 40 ? 1 : 0);
+      if (slowFrames.length >= 120) {
+        const share = slowFrames.reduce((a, b) => a + b, 0) / slowFrames.length;
+        slowFrames.length = 0;
+        if (share > 0.25) {
+          if (dpr > 0.76) { dpr = 0.75; resize(); } else { lite = true; setGlass(false); }
+          perfFrom = now + 1500;
+        }
       }
     }
+    frameNo += 1;
     updateIntro(now);
     const k = 1 - Math.exp(-dt * 1.1), kc = 1 - Math.exp(-dt * 3.2);
     for (const key of ['c1', 'c2', 'c3']) for (let i = 0; i < 3; i++) cur[key][i] = mix(cur[key][i], target[key][i], k);
@@ -365,6 +376,9 @@
 
     const W = canvas.width, H = canvas.height, aspect = W / H;
     const useGlass = Sky.glass;
+    const drawSky = frameNo % 2 === 1 || introCam > 0.001 || frameNo < 3;
+    if (!drawSky && !useGlass) return; // зурахгүй кадрт өмнөх зураг хэвээр харагдана
+    if (drawSky) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, useGlass ? fbo : null);
     gl.viewport(0, 0, W, H);
     gl.disable(gl.BLEND);
@@ -393,6 +407,7 @@
       gl.uniform1f(u.uTime, time); gl.uniform1f(u.uAspect, aspect); gl.uniform1f(u.uDpr, dpr);
       gl.uniform1f(u.uAlpha, cur.precip); gl.uniform1f(u.uKind, cur.kind); gl.uniform2f(u.uCam, cam[0], cam[1]);
       gl.drawArrays(gl.POINTS, 0, FALL);
+    }
     }
     if (!useGlass) return;
 
