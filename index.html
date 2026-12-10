@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=32" />
+    <link rel="stylesheet" href="style.css?v=36" />
   </head>
   <body data-sky="night" data-scheme="dark">
     <canvas id="sky" aria-hidden="true"></canvas>
@@ -46,8 +46,11 @@
           <button type="button" data-value="snow">Цас</button>
           <button type="button" data-value="rain">Бороо</button>
         </div>
+        <div class="demo-row"><button type="button" id="demoIntro">Кино ▶</button></div>
       </div>
     </div>
+
+    <div class="greet" id="greet" aria-live="polite"><p id="greetDate"></p><h2 id="greetText"></h2></div>
 
     <main class="app" id="app">
       <section class="page active" id="p-lock">
@@ -55,7 +58,7 @@
         <h2>Нууц <em>код</em></h2>
         <p class="lock-hint">Чиний мэддэг 4 оронтой тоо</p>
         <form class="lock-form" id="lockForm" novalidate>
-          <input class="code-input" id="codeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="••••" aria-label="4 оронтой код" />
+          <input class="code-input lg" id="codeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="••••" aria-label="4 оронтой код" />
           <button type="submit" class="code-button" id="unlockButton" aria-label="Нээх">→</button>
         </form>
         <p class="lock-status" id="lockStatus" aria-live="polite"></p>
@@ -64,33 +67,33 @@
       <section class="page" id="p-home">
         <p class="eyebrow" id="todayLine">&nbsp;</p>
         <div class="special-badge hidden" id="specialBadge"></div>
-        <h1 id="homeTitle">Ануужин хүүхдэд<br />өглөө, өдөр, оройн<br /><em>мэээээнд!</em></h1>
+        <h1 id="homeTitle"></h1>
         <nav class="tiles" aria-label="Хуудас сонгох">
-          <button type="button" class="tile" data-go="zodiac">
+          <button type="button" class="tile lg" data-go="zodiac">
             <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></svg>
             <span class="tile-label">Зурхай</span>
             <strong class="tile-value" id="tileZodiac">…</strong>
             <span class="tile-sub" id="tileZodiacSub">Мэлхийн орд</span>
           </button>
-          <button type="button" class="tile" data-go="weather">
+          <button type="button" class="tile lg" data-go="weather">
             <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 .5-7.97A5.5 5.5 0 0 1 18 11.5 3.25 3.25 0 0 1 17.5 18z" /></svg>
             <span class="tile-label">Далиан</span>
             <strong class="tile-value" id="tileWeather">…</strong>
             <span class="tile-sub" id="tileWeatherSub">цаг агаар</span>
           </button>
-          <button type="button" class="tile wide" data-go="schedule">
+          <button type="button" class="tile wide lg" data-go="schedule">
             <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M8 3v4M16 3v4" /></svg>
             <span class="tile-label" id="tileScheduleLabel">Хуваарь</span>
             <strong class="tile-value" id="tileSchedule">…</strong>
             <span class="tile-sub" id="tileScheduleSub"></span>
           </button>
-          <button type="button" class="tile" data-go="music">
+          <button type="button" class="tile lg" data-go="music">
             <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></svg>
             <span class="tile-label">Дуу</span>
             <strong class="tile-value small">A-Sound</strong>
             <span class="tile-sub">Одод тэнгэртээ</span>
           </button>
-          <button type="button" class="tile" data-go="reply">
+          <button type="button" class="tile lg" data-go="reply">
             <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7.5l8.5 6 8.5-6" /></svg>
             <span class="tile-label">Бичвэр</span>
             <strong class="tile-value small">Өнөөдөр</strong>
@@ -131,7 +134,7 @@
       <section class="page" id="p-music">
         <p class="eyebrow" id="musicEyebrow">Плейлист · 8 дуу</p>
         <h2>Өглөөг<br /><em>гоё дуугаар</em> эхлүүлээрэй</h2>
-        <button type="button" class="player" id="player" aria-label="Тоглуулах, зогсоох">
+        <button type="button" class="player lg" id="player" aria-label="Тоглуулах, зогсоох">
           <span class="vinyl"><img id="albumArt" src="https://i.ytimg.com/vi/mS8LtfyQlno/hqdefault.jpg" alt="" /><i></i></span>
           <span class="track">
             <span class="panel-title" id="songState">дарж тоглуулаарай</span>
@@ -141,11 +144,11 @@
           </span>
         </button>
         <div class="player-nav">
-          <button type="button" class="round" id="prevSong" aria-label="Өмнөх дуу">‹</button>
+          <button type="button" class="round lg" id="prevSong" aria-label="Өмнөх дуу">‹</button>
           <span id="songIndex">1 / 8</span>
-          <button type="button" class="round" id="nextSong" aria-label="Дараагийн дуу">›</button>
+          <button type="button" class="round lg" id="nextSong" aria-label="Дараагийн дуу">›</button>
         </div>
-        <form class="search" id="songSearch">
+        <form class="search lg" id="songSearch">
           <input id="songQuery" type="search" placeholder="Хүссэн дуугаа хайгаад сонсоорой…" autocomplete="off" enterkeyhint="search" aria-label="Дуу хайх" />
           <button type="submit" aria-label="Хайх"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg></button>
         </form>
@@ -210,7 +213,7 @@
       </span>
     </button>
 
-    <nav class="tabbar hidden" id="tabbar" aria-label="Хуудас">
+    <nav class="tabbar lg hidden" id="tabbar" aria-label="Хуудас">
       <span class="tab-glow" aria-hidden="true"></span>
       <button type="button" class="tab active" data-go="home" aria-label="Нүүр"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg></button>
       <button type="button" class="tab" data-go="zodiac" aria-label="Зурхай"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></svg></button>
@@ -220,7 +223,7 @@
       <button type="button" class="tab" data-go="reply" aria-label="Бичвэр"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7.5l8.5 6 8.5-6" /></svg></button>
     </nav>
 
-    <script src="sky.js?v=1"></script>
-    <script src="script.js?v=48"></script>
+    <script src="sky.js?v=2"></script>
+    <script src="script.js?v=51"></script>
   </body>
 </html>

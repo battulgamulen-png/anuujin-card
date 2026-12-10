@@ -54,7 +54,7 @@ if (params.has('demo')) $('#demoPanel').classList.remove('hidden');
 $('#demoToggle').addEventListener('click', () => $('#demoPanel').classList.toggle('open'));
 document.querySelectorAll('.demo-row').forEach((row) => row.addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || !row.dataset.group) return;
   row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === button));
   override[row.dataset.group] = button.dataset.value;
   applySky();
@@ -420,7 +420,7 @@ const renderSchedule = () => {
       return `<article class="lesson${state}" style="--i:${i};--course:${c.color}"><div class="lesson-time">${start}<small>${end}</small></div><div>${badge ? `<span class="lesson-badge">${badge}</span>` : ''}<p class="lesson-zh">${c.zh}</p><p class="lesson-mn">${c.mn}</p><p class="lesson-info">${c.teacher} · ${(lesson.room || data.defaultRoom).split(' · ').pop()}</p></div></article>`;
     }).join('');
 };
-fetch(`schedule.json?t=${Date.now()}`).then((r) => r.json()).then((json) => { data = json; renderSchedule(); setInterval(renderSchedule, 60000); })
+fetch(`schedule.json?t=${Date.now()}`).then((r) => r.json()).then((json) => { data = json; renderSchedule(); renderHomeLine(); setInterval(renderSchedule, 60000); })
   .catch(() => { $('#lessonHero').className = 'hero calm'; $('#lessonHero').innerHTML = '<p class="hero-title">Хуваарь ачаалагдсангүй</p>'; });
 
 // ── Цаг агаар ──
@@ -479,6 +479,7 @@ fetch(WEATHER_URL).then((r) => r.json()).then(({ current, hourly, daily }) => {
   sun = { rise: toMinutes(daily.sunrise[0].slice(11, 16)), set: toMinutes(daily.sunset[0].slice(11, 16)) };
   realWeather = { cloud: now.cloud, precip: now.precip };
   mascot.classList.toggle('cold', current.temperature_2m <= 0); // хүйтэнд ороолттой
+  renderHomeLine();
   applySky();
   return fetch(UB_URL).then((r) => r.json()).then(({ current: ub }) => {
     const diff = Math.round(current.temperature_2m - ub.temperature_2m);
@@ -586,27 +587,68 @@ const sha256 = async (text) => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 };
+// ── Өглөөний кино: өдөрт нэг удаа, код зөв орсны дараа оддын зүг өгсөж үүл нэвтлэн бууна. Дарвал алгасна ──
+const INTRO_KEY = 'anuujin-intro';
+const shouldPlayIntro = () => {
+  if (params.has('intro')) return true;
+  if (!Sky.ok || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { return localStorage.getItem(INTRO_KEY) !== dalianNow().date; } catch { return false; }
+};
+const showHome = () => {
+  app.classList.add('in');
+  setTimeout(() => app.classList.remove('in'), 520);
+  setTimeout(showMascot, 600);
+  setTimeout(mascotContext, 6000);
+};
+const playIntro = () => {
+  try { localStorage.setItem(INTRO_KEY, dalianNow().date); } catch { /* хувийн горим */ }
+  const greet = $('#greet');
+  const now = dalianNow();
+  const hour = Math.floor(now.minutes / 60);
+  const hello = hour < 5 ? 'Сайхан амраарай,' : hour < 11 ? 'Өглөөний мэнд,' : hour < 17 ? 'Өдрийн мэнд,' : 'Оройн мэнд,';
+  const [, month, day] = now.date.split('-');
+  $('#greetDate').textContent = `${WEEKDAYS[now.weekday]} · ${month}.${day}`;
+  let n = 0;
+  const word = (html) => `<span style="--i:${n++}">${html}</span>`;
+  $('#greetText').innerHTML = `${hello.split(' ').map(word).join(' ')}<br />${word('<em>Ануужин</em>')} ${word('✦')}`;
+  greet.classList.remove('show', 'leave');
+  document.body.classList.add('intro');
+  let skipped = false, finished = false;
+  const skip = () => { skipped = true; Sky.skipIntro(); };
+  window.addEventListener('pointerdown', skip);
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener('pointerdown', skip);
+    setTimeout(() => {
+      greet.classList.add('leave');
+      setTimeout(() => { document.body.classList.remove('intro'); showHome(); }, skipped ? 150 : 500);
+    }, skipped ? 0 : 1300);
+  };
+  Sky.intro({ onGreet: () => greet.classList.add('show'), onDone: finish });
+};
 const unlock = () => {
   if (!locked) return;
   locked = false;
-  // Төвөөс гэрэл тэлж нээгдэнэ
-  const burst = document.createElement('div');
-  burst.className = 'sunburst';
-  document.body.appendChild(burst);
-  burst.addEventListener('animationend', () => burst.remove());
-  Sky.boost(1);
+  const withIntro = shouldPlayIntro();
+  if (!withIntro) {
+    // Төвөөс гэрэл тэлж нээгдэнэ
+    const burst = document.createElement('div');
+    burst.className = 'sunburst';
+    document.body.appendChild(burst);
+    burst.addEventListener('animationend', () => burst.remove());
+    Sky.boost(1);
+  }
   app.classList.add('out');
   setTimeout(() => {
     $('#p-lock').classList.remove('active');
     $('#p-home').classList.add('active');
     tabbar.classList.remove('hidden');
     app.classList.remove('out');
-    app.classList.add('in');
-    setTimeout(() => app.classList.remove('in'), 520);
-    setTimeout(showMascot, 600);
-    setTimeout(mascotContext, 6000);
+    if (withIntro) playIntro(); else showHome();
   }, 260);
 };
+$('#demoIntro').addEventListener('click', () => { if (!locked) playIntro(); });
 codeInput.addEventListener('input', () => {
   codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 4);
   lockStatus.textContent = '';
@@ -920,3 +962,39 @@ shareButton.addEventListener('click', async () => {
   shareButton.textContent = original;
   shareButton.disabled = false;
 });
+
+// ── Нүүрний нэг мөр: тухайн үед хамгийн хэрэгтэй зүйлийг хэлнэ (онцгой өдөр баярын бичиг гарна) ──
+const renderHomeLine = () => {
+  if (document.body.dataset.special) return;
+  const now = dalianNow();
+  const m = now.minutes;
+  const say = (accent, rest) => { $('#homeTitle').innerHTML = `<em>${accent}</em><span>${rest}</span>`; };
+  let todays = [], week = 0, inSemester = false;
+  if (data) {
+    const iso = (s) => Date.UTC(...s.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))));
+    week = Math.floor((iso(now.date) - iso(data.semesterStart)) / 86400000 / 7) + 1;
+    inSemester = week >= 1 && week <= data.semesterWeeks;
+    if (inSemester && now.weekday >= 1 && now.weekday <= 5) todays = (data.schedule[now.weekday] || []).filter((l) => !l.weeks || (l.weeks === 'even') === (week % 2 === 0));
+  }
+  const slot = (l) => data.slots[l.slot].map(toMinutes);
+  const live = todays.find((l) => m >= slot(l)[0] && m < slot(l)[1]);
+  const next = todays.find((l) => slot(l)[0] > m && slot(l)[0] - m <= 60);
+  const temp = targetTemp === null ? null : Math.round(targetTemp);
+  const last = todays[todays.length - 1];
+  const left = data ? data.semesterWeeks - week : 99;
+  if (live) return say(data.courses[live.course].zh, `${minutesText(slot(live)[1] - m)} дараа дуусна ✎︎`);
+  if (next) return say(data.courses[next.course].zh, `${minutesText(slot(next)[0] - m)} дараа эхэлнэ ✎︎`);
+  if (m >= 22 * 60 + 30 || m < 5 * 60) return say('Орой боллоо,', 'сайхан амраарай ✦');
+  if (realWeather.precip === 'snow') return say(temp === null ? 'Далианд' : `Далианд ${temp}°,`, 'цас орж байна ❄︎');
+  if (realWeather.precip === 'rain') return say('Бороотой байна,', 'шүхрээ аваарай ☂︎');
+  if (temp !== null && temp <= -5) return say(`Далианд ${temp}°,`, 'ороолтоо мартав аа ❄︎');
+  if (temp !== null && temp >= 28) return say(`Далианд ${temp}°,`, 'ус их уугаарай ☀︎');
+  if (now.weekday === 5) return say('Баасан гараг,', 'амралт ойрхон ✦');
+  if (now.weekday === 0 || now.weekday === 6) return say('Амралтын өдөр,', 'сайхан амраарай ✦');
+  if (last && m >= slot(last)[1]) return say('Хичээл дууслаа,', 'өөртөө цаг гаргаарай ✦');
+  if (inSemester && left >= 0 && left <= 3) return left === 0 ? say('Семестрийн', 'сүүлийн долоо хоног ✦') : say('Семестр дуусахад', `${left} долоо хоног ✦`);
+  if (data && !todays.length && now.weekday >= 1 && now.weekday <= 5) return say('Өнөөдөр хичээлгүй,', 'өөртөө цаг гаргаарай ✦');
+  return say('Сайхан өдөр', 'болоосой ✦');
+};
+renderHomeLine();
+setInterval(renderHomeLine, 60000);
