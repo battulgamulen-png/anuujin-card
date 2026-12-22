@@ -344,7 +344,8 @@ $('#songSearch').addEventListener('submit', async (event) => {
     const response = await fetch(url);
     const json = await response.json();
     if (!response.ok) throw new Error(json.error?.errors?.[0]?.reason || response.status);
-    results = json.items.map((item) => ({ id: item.id.videoId, title: decodeHtml(item.snippet.title), channel: decodeHtml(item.snippet.channelTitle) }));
+    // type=video гэсэн ч YouTube заримдаа суваг буцаадаг тул дуугүй мөрийг хасна
+    results = json.items.filter((item) => item.id?.videoId).map((item) => ({ id: item.id.videoId, title: decodeHtml(item.snippet.title), channel: decodeHtml(item.snippet.channelTitle) }));
     renderResults();
     songHint.textContent = results.length ? 'Дарж сонсоорой, ♡ дарвал жагсаалтад чинь хадгалагдана' : 'Юу ч олдсонгүй, өөрөөр бичээд үзээрэй';
   } catch (error) {
@@ -362,11 +363,12 @@ const renderSchedule = () => {
   const iso = (s) => Date.UTC(...s.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))));
   const week = Math.floor((iso(now.date) - iso(data.semesterStart)) / 86400000 / 7) + 1;
   const inSemester = week >= 1 && week <= data.semesterWeeks;
-  const lessonsFor = (day) => (data.schedule[day] || []).filter((l) => !inSemester || !l.weeks || (l.weeks === 'even') === (week % 2 === 0));
+  const offText = week < 1 ? 'Семестр эхлээгүй байна' : 'Семестр дууссан';
+  const lessonsFor = (day) => (inSemester ? data.schedule[day] || [] : []).filter((l) => !l.weeks || (l.weeks === 'even') === (week % 2 === 0));
   const slot = (l) => data.slots[l.slot].map(toMinutes);
   const today = now.weekday;
   if (selectedDay === null) selectedDay = today >= 1 && today <= 5 ? today : 1;
-  $('#semesterLine').textContent = inSemester ? `${week} / ${data.semesterWeeks} долоо хоног · ${data.semesterWeeks - week} үлдлээ` : 'Семестрийн гадна';
+  $('#semesterLine').textContent = inSemester ? `${week} / ${data.semesterWeeks} долоо хоног · ${data.semesterWeeks - week} үлдлээ` : offText;
   $('#semBar').style.setProperty('--p', `${Math.max(0, Math.min(100, Math.round((week / data.semesterWeeks) * 100)))}%`);
 
   // Одоо / дараагийн хичээл
@@ -374,7 +376,7 @@ const renderSchedule = () => {
   const live = todays.find((l) => now.minutes >= slot(l)[0] && now.minutes < slot(l)[1]);
   const next = todays.find((l) => slot(l)[0] > now.minutes);
   const hero = $('#lessonHero');
-  let tile = ['Хуваарь', 'Хичээлгүй өдөр', 'өөртөө цаг гаргаарай ✦'];
+  let tile = ['Хуваарь', inSemester ? 'Хичээлгүй өдөр' : offText, 'өөртөө цаг гаргаарай ✦'];
   if (live) {
     const [a, b] = slot(live); const c = data.courses[live.course];
     hero.className = 'hero';
@@ -389,7 +391,7 @@ const renderSchedule = () => {
     hero.className = 'hero calm';
     hero.innerHTML = todays.length
       ? `<span class="hero-label">Өнөөдрийн хичээл</span><p class="hero-title">Бүгд дууслаа, сайхан амраарай ✦</p><p class="hero-sub">Өнөөдөр ${todays.length} хичээл орсон</p>`
-      : `<span class="hero-label">${today === 0 || today === 6 ? 'Амралтын өдөр' : 'Өнөөдөр'}</span><p class="hero-title">Хичээлгүй өдөр, өөртөө цаг гаргаарай ✦</p>`;
+      : `<span class="hero-label">${today === 0 || today === 6 ? 'Амралтын өдөр' : 'Өнөөдөр'}</span><p class="hero-title">${inSemester ? 'Хичээлгүй өдөр' : offText}, өөртөө цаг гаргаарай ✦</p>`;
     if (todays.length) tile = ['Өнөөдрийн хичээл', 'Бүгд дууслаа', `${todays.length} хичээл орсон, сайхан амраарай ✦`];
   }
   $('#tileScheduleLabel').textContent = tile[0]; $('#tileSchedule').textContent = tile[1]; $('#tileScheduleSub').textContent = tile[2];
@@ -407,7 +409,7 @@ const renderSchedule = () => {
   const list = $('#lessonList');
   const lessons = lessonsFor(selectedDay);
   list.innerHTML = `<p class="day-summary">${DAY_NAMES[selectedDay][1]}${inSemester ? ` · ${week}-р долоо хоног (${week % 2 === 0 ? 'тэгш' : 'сондгой'})` : ''}${lessons.length ? ` · ${lessons.length} хичээл` : ''}</p>`
-    + (lessons.length ? '' : '<p class="lesson-empty">Энэ өдөр хичээлгүй ✦</p>')
+    + (lessons.length ? '' : `<p class="lesson-empty">${inSemester ? 'Энэ өдөр хичээлгүй' : offText} ✦</p>`)
     + lessons.map((lesson, i) => {
       const c = data.courses[lesson.course];
       const [start, end] = data.slots[lesson.slot];
@@ -516,7 +518,7 @@ const mascotContext = () => {
     const iso = (s) => Date.UTC(...s.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))));
     const week = Math.floor((iso(now.date) - iso(data.semesterStart)) / 86400000 / 7) + 1;
     const inSemester = week >= 1 && week <= data.semesterWeeks;
-    const todays = (data.schedule[now.weekday] || []).filter((l) => !inSemester || !l.weeks || (l.weeks === 'even') === (week % 2 === 0));
+    const todays = (inSemester ? data.schedule[now.weekday] || [] : []).filter((l) => !l.weeks || (l.weeks === 'even') === (week % 2 === 0));
     const soon = todays.find((l) => { const d = toMinutes(data.slots[l.slot][0]) - now.minutes; return d > 0 && d <= 15; });
     if (soon) lines.push([`lesson-${soon.slot}-${now.date}`, `${toMinutes(data.slots[soon.slot][0]) - now.minutes} минутын дараа ${data.courses[soon.course].zh} эхэлнэ!`]);
     const last = todays[todays.length - 1];
