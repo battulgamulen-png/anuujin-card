@@ -1,9 +1,7 @@
 name: Push мэдэгдэл явуулах
 
 on:
-  schedule:
-    # Далианы цагаар 08:30 (UTC 00:30)
-    - cron: "30 0 * * *"
+  # Өглөөний мэдэгдлийг timed-push.yml яг цагт нь явуулна, энэ нь зөвхөн гараар явуулахад
   workflow_dispatch:
     inputs:
       title:

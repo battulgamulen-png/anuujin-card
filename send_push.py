@@ -110,11 +110,19 @@ def main():
     if not subs:
         print("Бүртгэлтэй утас алга")
         return
-    payload = json.dumps({"title": title, "body": body, "url": url}, ensure_ascii=False)
+    message = {"title": title, "body": body, "url": url}
+    if os.environ.get("PUSH_TAG"):  # өөр tag-тай мэдэгдлүүд утсан дээр бие биеэ дарж солихгүй
+        message["tag"] = os.environ["PUSH_TAG"]
+    payload = json.dumps(message, ensure_ascii=False)
+    if os.environ.get("PUSH_DRY_RUN"):
+        print("ТУРШИЛТ, явуулаагүй:", payload)
+        return
     alive = []
+    sent = 0
     for sub in subs:
         try:
-            webpush(subscription_info=sub, data=payload, vapid_private_key="vapid_private.pem", vapid_claims=dict(VAPID_CLAIMS), ttl=43200)
+            webpush(subscription_info=sub, data=payload, vapid_private_key="vapid_private.pem", vapid_claims=dict(VAPID_CLAIMS), ttl=43200, headers={"Urgency": "high"})
+            sent += 1
             print("илгээлээ:", sub["endpoint"][:60])
             alive.append(sub)
         except WebPushException as err:
@@ -127,6 +135,8 @@ def main():
             json.dump(alive, f, ensure_ascii=False, indent=2)
             f.write("\n")
         print("хүчингүй бүртгэлийг хасав")
+    if not sent and os.environ.get("PUSH_STRICT"):
+        sys.exit("Нэг ч утсанд очсонгүй")
 
 
 if __name__ == "__main__":

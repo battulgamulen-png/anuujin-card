@@ -1,0 +1,72 @@
+name: Мэдэгдлийг яг цагт нь явуулах
+
+on:
+  schedule:
+    # GitHub хоцордог тул цаг тутам асааж, push_timer.py яг цаг хүртэл хүлээнэ
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_seconds:
+        description: "Туршилт: хэдэн секунд хүлээх (утас руу юу ч явуулахгүй). Хоосон бол жинхэнэ"
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: timed-push${{ inputs.test_seconds && '-test' || '' }}
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ойрын мэдэгдлийг олох
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_SECONDS: ${{ inputs.test_seconds }}
+        run: python3 push_timer.py next
+      - uses: actions/setup-python@v5
+        if: steps.next.outputs.key
+        with:
+          python-version: "3.12"
+      - run: pip install pywebpush
+        if: steps.next.outputs.key
+      - name: Яг цаг хүртэл хүлээх
+        if: steps.next.outputs.key
+        run: |
+          python push_timer.py wait "$(python -c 'import sys; print(float(sys.argv[1]) - 20)' "$AT")"
+          git pull --ff-only || echo "Шинэчилж чадсангүй, байгаагаар нь явуулна"
+          python push_timer.py wait "$AT"
+        env:
+          AT: ${{ steps.next.outputs.at }}
+      - name: Мэдэгдэл явуулах
+        if: steps.next.outputs.key
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_TITLE: ${{ steps.next.outputs.title }}
+          PUSH_BODY: ${{ steps.next.outputs.body }}
+          PUSH_TAG: ${{ steps.next.outputs.tag }}
+          PUSH_STRICT: "1"
+          PUSH_DRY_RUN: ${{ inputs.test_seconds }}
+        run: |
+          python send_push.py
+          echo "${{ steps.next.outputs.key }}" > sent.txt
+      - name: Явуулсныг тэмдэглэх
+        if: steps.next.outputs.key
+        uses: actions/upload-artifact@v4
+        with:
+          name: sent-${{ steps.next.outputs.key }}
+          path: sent.txt
+          retention-days: 3
+      - name: Хүчингүй бүртгэл хасагдсан бол commit хийх
+        if: always() && steps.next.outputs.key
+        run: |
+          git diff --quiet -- subscriptions.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add subscriptions.json && git commit -m "Push бүртгэл цэвэрлэв" && git push
