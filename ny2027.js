@@ -1,7 +1,7 @@
 // 2027 оны шоу: хөгжим, мессежүүд, муурны салют, сайт хаагдах
-// "Auld Lang Syne" (ардын ая) хөгжмийн хайрцгийн эгшгээр. Файл хэрэггүй, хөтөч өөрөө тоглуулна.
+// "Auld Lang Syne" (ардын ая) ксилофон, том-па басс, исгэрээгээр тоглоомтой хувилбар. Файл хэрэггүй, хөтөч өөрөө тоглуулна.
 const NyMusic = (() => {
-  const BEAT = 60 / 76;
+  const BEAT = 60 / 120;
   const bar = (a, b, c, d) => [[a, 1.5], [b, .5], [c, 1], [d, 1]];
   const [C, D, F, G, A, C5, D5] = [60, 62, 65, 67, 69, 72, 74];
   const MELODY = [[C, 1],
@@ -13,38 +13,112 @@ const NyMusic = (() => {
   const CHORDS = 'FCFBFCDFFCFBFCDF';
   const LENGTH = 65 * BEAT;
   const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-  const note = (ctx, out, midi, t, vol, decay) => {
-    [[1, 1, 1], [2, .28, .6], [4.02, .1, .25]].forEach(([mult, gain, len]) => {
+  const SW = (beat) => { const n = Math.floor(beat), k = beat - n; return (n + (k < .5 ? k * 4 / 3 : 2 / 3 + (k - .5) * 2 / 3)) * BEAT; }; // дэгэлзсэн (свинг) хэмнэл
+  // partials: [давтамжийн үржигч, чанга, урт]
+  const note = (ctx, out, midi, t, vol, decay, partials, type = 'sine') => {
+    if (t < ctx.currentTime - .02) return; // дундаас нь орвол өнгөрсөн нотыг алгасна
+    partials.forEach(([mult, gain, len]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = hz(midi) * mult;
+      o.type = type; o.frequency.value = hz(midi) * mult;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(vol * gain, t + .006);
+      g.gain.linearRampToValueAtTime(vol * gain, t + .005);
       g.gain.exponentialRampToValueAtTime(.0001, t + decay * len);
-      o.connect(g).connect(out); o.start(t); o.stop(t + decay * len + .05);
+      o.connect(g).connect(out); o.start(t); o.stop(t + decay * len + .03);
     });
   };
-  const schedule = (ctx, out, t) => {
-    let at = t;
-    MELODY.forEach(([m, beats]) => { note(ctx, out, m + 12, at, .2, 2.6); at += beats * BEAT; });
-    [...CHORDS].forEach((name, i) => CH[name].forEach((m, k) => note(ctx, out, m + (k ? 0 : 12), t + (1 + i * 4 + k) * BEAT, k ? .06 : .1, 3)));
+  const XYLO = [[1, 1, 1], [3.98, .3, .25]], PLUCK = [[1, 1, 1]];
+  // Исгэрээ: нот руугаа доороос нь гулсаж орно
+  const whistle = (ctx, out, midi, t, vol, dur) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createOscillator(), d = ctx.createGain(), f = hz(midi);
+    o.frequency.setValueAtTime(f * .9, t); o.frequency.exponentialRampToValueAtTime(f, t + .06);
+    v.frequency.value = 6; d.gain.value = f * .008; v.connect(d).connect(o.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.setValueAtTime(vol, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g).connect(out);
+    for (const x of [o, v]) { x.start(t); x.stop(t + dur + .02); }
   };
+  // Сэгсрүүр
+  const shake = (ctx, out, t, vol) => {
+    if (t < ctx.currentTime - .02) return;
+    if (!ctx.nyNoise) { ctx.nyNoise = ctx.createBuffer(1, ctx.sampleRate * .05, ctx.sampleRate); const d = ctx.nyNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; }
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = ctx.nyNoise; f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = vol;
+    n.connect(f).connect(g).connect(out); n.start(t);
+  };
+  const schedule = (ctx, out, t, round = 0) => {
+    const sing = round % 2 === 1; // хоёр дахь тойрогт исгэрнэ
+    let at = 0;
+    MELODY.forEach(([m, beats]) => {
+      const x = t + SW(at);
+      if (sing) { whistle(ctx, out, m + 12, x, .11, SW(at + beats) - SW(at) - .04); note(ctx, out, m + 24, x, .035, .25, PLUCK); }
+      else {
+        note(ctx, out, m + 12, x, .32, .55, XYLO);
+        if (beats === 1.5) note(ctx, out, m + 12, t + SW(at + 1), .14, .3, XYLO); // урт нотыг дэгээж давтана
+      }
+      at += beats;
+    });
+    [...CHORDS].forEach((name, i) => {
+      const [bass, ...tri] = CH[name], b0 = 1 + i * 4;
+      // Том-па, том-па: басс 1, 3 дээр, аккорд 2, 4 дээр
+      [[0, bass + 12], [2, (name === 'C' ? 43 : bass + 7 > 50 ? bass - 5 : bass + 7) + 12]].forEach(([b, m]) => note(ctx, out, m, t + SW(b0 + b), .25, .34, PLUCK, 'triangle'));
+      [1, 3].forEach((b) => tri.forEach((m) => note(ctx, out, m + 12, t + SW(b0 + b), .065, .16, PLUCK, 'triangle')));
+      [.5, 1, 2.5, 3].forEach((b) => shake(ctx, out, t + SW(b0 + b), b % 1 ? .05 : .09));
+      // Удаан нотны завсар өгсөж гүйх жижиг хариу
+      if (i % 4 === 3) [[1, 0], [1.5, 1], [2, 2], [2.5, 0]].forEach(([b, k], n) => note(ctx, out, tri[k] + (n === 3 ? 36 : 24), t + SW(b0 + b), .1, .3, XYLO));
+    });
+  };
+  // ── "Jingle Bells" (1857, ардын болсон): тоолол, пуужингийн нислэгт. Нэг секундэд яг хоёр цохилт ──
+  const TRIADS = { C: [48, 64, 67, 72], F: [53, 65, 69, 72], G: [55, 65, 67, 71] };
+  const jingle = (ctx, out, t, beat, notes, chords) => {
+    let at = 0;
+    notes.forEach(([m, len]) => { note(ctx, out, m + 12, t + at * beat, .3, .5, XYLO); at += len; });
+    [...chords].forEach((name, i) => {
+      const [bass, ...tri] = TRIADS[name];
+      [0, 2].forEach((b) => note(ctx, out, bass + (b && name !== 'G' ? 7 : 0), t + (i * 4 + b) * beat, .25, .3, PLUCK, 'triangle'));
+      [1, 3].forEach((b) => tri.forEach((m) => note(ctx, out, m, t + (i * 4 + b) * beat, .06, .16, PLUCK, 'triangle')));
+      for (let b = 0; b < 8; b++) shake(ctx, out, t + (i * 4 + b / 2) * beat, b % 2 ? .07 : .15); // чарганы хонх
+    });
+  };
+  // Сүүлийн 10 секунд: эхлэл нь t, сүүлийн 2 секундэд өгсөөд... 00:00-д таг болно
+  const scheduleCount = (ctx, out, t) => {
+    const [C, D, E, G] = [60, 62, 64, 67];
+    jingle(ctx, out, t, .5, [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, .5], [E, 4], ...[67, 69, 71, 72, 74, 76, 77, 78].map((m) => [m, .5])], 'CCCCG');
+    for (let i = 0; i < 10; i++) note(ctx, out, [72, 74, 76, 79, 81, 84, 86, 88, 91, 93][i] + 12, t + i, .07, .7, XYLO); // тоо бүрт хонх
+  };
+  // Нислэг: сүүлийн нот нь пуужин дэлбэрэх агшинд бууна
+  const scheduleFly = (ctx, out, t, seconds) => {
+    const beat = seconds / 12, [C, D, E, F, G] = [60, 62, 64, 65, 67];
+    jingle(ctx, out, t, beat, [[F, 1], [F, 1], [F, 1.5], [F, .5], [F, 1], [E, 1], [E, 1], [E, .5], [E, .5], [G, 1], [G, 1], [F, 1], [D, 1], [C, 1]], 'FCG');
+    [48, 60, 64, 67, 72].forEach((m) => note(ctx, out, m, t + seconds, .12, .9, PLUCK, 'triangle'));
+  };
+  // Шүхэр: найгаж буух зуур уруудах хонхнууд
+  const scheduleDrift = (ctx, out, t, seconds) => [96, 91, 93, 88, 91, 86, 88, 84, 86, 81, 84, 79].forEach((m, i) => note(ctx, out, m, t + seconds * i / 12, .09, .7, XYLO));
   const build = (ctx) => {
     const master = ctx.createGain(), bus = ctx.createGain(), delay = ctx.createDelay(1), fb = ctx.createGain(), soft = ctx.createBiquadFilter();
-    delay.delayTime.value = .31; fb.gain.value = .32; soft.type = 'lowpass'; soft.frequency.value = 2400;
+    delay.delayTime.value = BEAT * 2 / 3; fb.gain.value = .12; soft.type = 'lowpass'; soft.frequency.value = 2400;
     bus.connect(master); bus.connect(soft).connect(delay).connect(fb).connect(delay); fb.connect(master); master.connect(ctx.destination);
     return { bus, master };
   };
   let ctx, graph, timer;
   return {
-    LENGTH, schedule, build,
+    LENGTH, schedule, scheduleCount, scheduleFly, build,
     arm() { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); return ctx.resume(); }, // товшилтын үед дуудна
     play() {
       if (!ctx || graph) return;
       graph = build(ctx);
       graph.master.gain.setValueAtTime(.9, ctx.currentTime);
-      let next = ctx.currentTime + .15;
-      const loop = () => { schedule(ctx, graph.bus, next); next += LENGTH; timer = setTimeout(loop, (next - ctx.currentTime - 1) * 1000); };
+      let next = ctx.currentTime + .1, round = 0;
+      const loop = () => { schedule(ctx, graph.bus, next, round++); next += LENGTH; timer = setTimeout(loop, (next - ctx.currentTime - 1) * 1000); };
       loop();
+    },
+    // Нэг удаагийн хэсгүүд: хөдөлгөөнтэйгөө яг давхцана
+    part(kind, seconds) {
+      if (!ctx) return;
+      this.stop(.15);
+      graph = build(ctx);
+      graph.master.gain.setValueAtTime(.9, ctx.currentTime);
+      if (kind === 'count') scheduleCount(ctx, graph.bus, ctx.currentTime + seconds - 10); // seconds: 00:00 хүртэл үлдсэн
+      if (kind === 'fly') scheduleFly(ctx, graph.bus, ctx.currentTime, seconds);
+      if (kind === 'drift') scheduleDrift(ctx, graph.bus, ctx.currentTime, seconds);
     },
     // Жижиг дуу чимээ: бүгдийг хөтөч өөрөө үүсгэнэ
     sfx(kind) {
@@ -156,7 +230,7 @@ const NyLetters = (() => {
       done = after; lit = new Set(); y = 0; down = false;
       svg.classList.remove('joined'); svg.querySelectorAll('g').forEach((g) => g.remove()); root.classList.remove('ended');
       document.body.classList.add('ny-on', 'cs-quiet'); root.classList.add('show'); roll.scrollTop = 0;
-      NyMusic.play(); on = true; last = performance.now(); requestAnimationFrame(tick);
+      if (!NyMusic.state().playing) NyMusic.play(); on = true; last = performance.now(); hold(1500); requestAnimationFrame(tick);
     },
   };
 })();
@@ -169,16 +243,17 @@ const NyLetters = (() => {
   const SEEN_KEY = 'anuujin-ny27';
   const CAT_SAYS = [
     '27 ондоо аз жаргалаар дүүрэн байгаарай хүүхдээ 🥳✨',
+    'Аа мөн амжилт бүтээл ихтэй, арвин их мөнгөтэй, хичээл номыг уйлуулсан жил болгоё',
     'Энэ маань хэдхэн сар ч гэсэн, багахан ч гэсэн хэрэг болсон байх аа гэж найдаж байна аа 🐱💛',
-    'Манай сайт маргааш 14:00-д, анх нээгдсэн цагтаа хаагдах гэж байгаа шүү, уучлаараай 🥲',
+    'Сайтаа маргааш 14:00 цагт, анх нээгдсэн цагт нь хаая даа, уучлаараай 🥲',
     'Баяртай! 👋',
   ];
   const box = el('ny'), num = el('ny-num');
   box.append(num);
   const stage = el('cs'), canvas = el('', 'canvas'), hill = el('cs-hill'), rocket = el('cs-rocket'), flash = el('cs-flash'), hint = el('cs-hint'), end = el('cs-end'), speech = el('cs-speech');
-  const iris = el('cs-iris'), merry = el('cs-merry'), kid = el('cs-merry cs-kid');
+  const merry = el('cs-merry'), kid = el('cs-merry cs-kid');
   merry.textContent = 'Ануужин хүүхдэд'; kid.textContent = 'шинэ оны мэндээ ✦';
-  const WORD = .42, READ = 2.2; // нэг үг, дараа нь уншиж амжих хугацаа (сек)
+  const WORD = .5, READ = 2; // үг бүр дууны цохилт дээр (120 bpm), дараа нь уншиж амжих хугацаа (сек)
   const say = (text) => { speech.innerHTML = (dalianNow().date === '2027-01-02' ? text.replace('маргааш', 'өнөөдөр') : text).split(' ').map((w) => `<span>${w}</span>`).join(' '); speech.classList.add('show'); };
   rocket.innerHTML = '<svg viewBox="0 0 28 92"><path d="M14 58v34" stroke="#c9a77a" stroke-width="3"/><path d="M5 50l-5 14h9zM23 50l5 14h-9z" fill="#7fb2e5"/><path d="M5 20h18v38H5z" fill="#e4566f"/><path d="M5 29h18v6H5zM5 42h18v6H5z" fill="#ffe2b0"/><path d="M14 0l12 21H2z" fill="#ffd166"/></svg>';
   const cat = mascot.cloneNode(true);
@@ -186,7 +261,7 @@ const NyLetters = (() => {
   cat.tabIndex = -1;
   hint.textContent = 'дарж сэрээ';
   end.textContent = '✦';
-  stage.append(canvas, merry, kid, hill, rocket, cat, speech, flash, hint, iris, end);
+  stage.append(canvas, merry, kid, hill, rocket, cat, speech, flash, hint, end);
   document.body.append(box, stage);
   const face = (...names) => { cat.className = ['mascot', 'cold', 'snowy', ...names].join(' '); };
   face();
@@ -221,7 +296,6 @@ const NyLetters = (() => {
     speech.classList.toggle('side', side);
     speech.style.left = side ? `${W / 2 + 30}px` : '50%';
     speech.style.bottom = `${H - G + (side ? 22 : 116)}px`;
-    iris.style.left = `${W / 2 - 34}px`; iris.style.top = `${G - 46}px`;
     write(0, lastPen); // хэмжээ өөрчлөгдөхөд зурсан "2027" алга болохгүй
   };
   // "2027"-гийн цэгүүдийг from..to хүртэл зурна
@@ -261,27 +335,26 @@ const NyLetters = (() => {
     [T.peek, () => { face('squint'); NyMusic.sfx('cricket'); }],
     [T.relit, () => { NyMusic.sfx('fuse'); face('wide'); }],
     [T.go, () => { NyMusic.sfx('launch'); smoke(RX, G - 6, 34, 20, '225,228,245'); spark(RX, G - 10, 60, 260, GOLD); }],
-    [T.write, () => { if (!$('#fx') && !reduceMotion) startFireworks(); document.body.classList.remove('cs-quiet'); NyMusic.play(); fastUntil = Date.now() + 60000; }],
+    [T.write, () => { if (!$('#fx') && !reduceMotion) startFireworks(); document.body.classList.remove('cs-quiet'); NyMusic.part('fly', T.done - T.write); fastUntil = Date.now() + 60000; }],
     [T.done, () => { NyMusic.sfx('boom'); const [x, y] = path.at(-1); spark(x, y, 150, 340, PARTY, { max: 1.3, size: 2.4 }); smoke(x, y, 12, 14, '90,86,110'); flash.animate([{ opacity: .75 }, { opacity: 0 }], 600); face('sooty', 'rainy', 'wide'); dropConfetti(); setTimeout(dropConfetti, 700); }],
+    [T.done + .6, () => NyMusic.part('drift', T.land - T.done - .6)],
+    [T.land + .3, () => { NyMusic.stop(.2); NyMusic.play(); }], // муур ярих аялгуу
     [T.done + .9, () => { merry.classList.add('show'); writing = merry; merryAt = performance.now(); }],
     [T.done + 2.8, () => { kid.classList.add('show'); writing = kid; merryAt = performance.now(); }],
     [T.done + 1.6, () => face('sooty', 'rainy')],
     [T.land, () => { NyMusic.sfx('land'); face('sooty'); smoke(W / 2 - 30, G, 8, 9, '235,238,255'); }],
   ];
   // Муурны үг: мөр бүр тусдаа, үг бүрт ам нь хөдөлж "мяв" гэнэ
+  for (let i = 1; i <= 5; i++) cues.push([-4 + i * .5, () => NyMusic.sfx('hop')]); // орж ирэхдээ цохилт бүрт дэгээнэ
   let at = T.land + .9;
   CAT_SAYS.forEach((text, n) => {
-    cues.push([at, () => { say(text); if (n === 2) NyMusic.soften(); if (n === 3) face('sooty', 'bye'); }]); // баяртай гэхдээ даллана
-    text.split(' ').forEach((_, i) => cues.push([at + .4 + i * WORD, () => { speech.children[i].classList.add('on'); NyMusic.sfx('talk'); cat.classList.remove('talk'); void cat.offsetWidth; cat.classList.add('talk'); }]));
-    at += .4 + text.split(' ').length * WORD + READ;
+    cues.push([at, () => { say(text); if (n === CAT_SAYS.length - 2) NyMusic.soften(); if (n === CAT_SAYS.length - 1) face('sooty', 'bye'); }]); // баяртай гэхдээ даллана
+    text.split(' ').forEach((_, i) => cues.push([at + .5 + i * WORD, () => { speech.children[i].classList.add('on'); NyMusic.sfx('talk'); cat.classList.remove('talk'); void cat.offsetWidth; cat.classList.add('talk'); }]));
+    at += .5 + text.split(' ').length * WORD + READ;
     cues.push([at - .3, () => speech.classList.remove('show')]);
   });
-  // Даллаад, дэлгэц муурыг тойрон хумигдаж хаагдана
   const BYE = at;
   cues.push([BYE, () => { seen = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* хувийн горим */ } }]);
-  cues.push([BYE + .3, () => { iris.classList.add('small'); }]);
-  cues.push([BYE + 3.4, () => { iris.classList.add('shut'); NyMusic.stop(1); }]);
-  cues.push([BYE + 4.6, () => { stage.classList.add('closed'); end.classList.add('show'); }]);
   // ── Нүүрний товч: он солигдтол түгжээтэй, дараа нь хаагдах хүртэлх цаг явна ──
   const row = el('ny-row'), farewell = el('special-badge countdown cs-left', 'button'), toast = el('ny-toast');
   farewell.type = 'button';
@@ -307,12 +380,12 @@ const NyLetters = (() => {
   farewell.onclick = () => {
     if (!opened()) { notYet(); return; }
     if (clock !== null) return;
-    NyMusic.arm(); night(); open(); reset(-4);
+    NyMusic.arm(); night(); open(); reset(-4); NyMusic.part('count', 4);
   };
   const readLetters = () => { clock = null; reading = true; night(); stage.classList.remove('show'); NyLetters.open(goHome); };
   const goHome = () => {
     clock = null; reading = false; stage.classList.remove('show'); document.body.classList.remove('ny-on', 'cs-quiet'); box.classList.remove('show');
-    setTimeout(() => { if (clock !== null || closed) return; stage.classList.remove('closed'); end.classList.remove('show'); iris.className = 'cs-iris'; merry.classList.remove('show'); kid.classList.remove('show'); ig.clearRect(0, 0, W, H); }, 900);
+    setTimeout(() => { if (clock !== null || closed) return; stage.classList.remove('closed'); end.classList.remove('show'); merry.classList.remove('show'); kid.classList.remove('show'); ig.clearRect(0, 0, W, H); }, 900);
     override.phase = 'auto'; applySky(); renderRow(); go(0);
   };
   // 1-2-ны 14:00-өөс хойш: хар тэнгэр, ганц од
@@ -320,7 +393,7 @@ const NyLetters = (() => {
     closed = true; hushSite(); NyMusic.stop(); app.inert = true; tabbar.inert = true;
     document.body.classList.add('ny-on', 'cs-quiet'); stage.classList.add('show', 'closed'); end.classList.add('show');
   };
-  cues.push([BYE + 7, readLetters]); // салах ёсны дараа захидлууд нь титр болж гүйнэ
+  cues.push([BYE, readLetters]); // даллаж байхад нь мессежүүд рүү шууд уусна: хоосон завсар гарвал дууслаа гэж бодоод гарчихна
   const pathAt = (k) => path[Math.max(0, Math.min(path.length - 1, Math.floor(k * (path.length - 1))))];
   const put = (node, x, y, rot, scale, w, h, stretch = 1) => { node.style.transform = `translate(${x - w / 2}px, ${y - h}px) rotate(${rot}deg) scale(${scale / Math.sqrt(stretch)}, ${scale * stretch})`; };
 
@@ -333,7 +406,7 @@ const NyLetters = (() => {
     const home = W / 2 - 34;
     let cx = home, cy = G, rot = 0, cs = 1, stretch = 1, rx = RX, ry = G + 4, rr = 0, rs = 1, rocketOn = t < T.done;
     if (t < -90) { if (asleep) stretch = 1 + Math.sin(now / 900) * .02; else { cx = home; } }
-    else if (t < 0) { const k = span(t, -4, -1.2); cx = mix(-70, home, k); const hop = k < 1 ? Math.abs(Math.sin(k * Math.PI * 5)) : 0; cy = G - hop * 24; rot = k < 1 ? Math.sin(k * Math.PI * 10) * 5 : 0; }
+    else if (t < 0) { const k = span(t, -4, -1.5); cx = mix(-70, home, k); const hop = k < 1 ? Math.abs(Math.sin(k * Math.PI * 5)) : 0; cy = G - hop * 24; rot = k < 1 ? Math.sin(k * Math.PI * 10) * 5 : 0; }
     else if (t < T.go) {
       const reach = Math.max(ease(span(t, .1, .4)) * (1 - ease(span(t, .7, 1))), ease(span(t, 2.9, 3.2)) * (1 - ease(span(t, 3.5, 3.8))));
       cx += reach * 14; rot = reach * 9;
@@ -366,6 +439,7 @@ const NyLetters = (() => {
       const [ex, ey] = path.at(-1), k = span(t, T.done, T.land), s = ease(k);
       cs = mix(.5, 1, s); cx = mix(ex, home, s) + Math.sin(k * 11) * 26 * (1 - k); cy = mix(ey + 24, G, k ** 1.15); rot = Math.cos(k * 11) * 11 * (1 - k);
       const b = span(t, T.land, T.land + .5); if (b > 0 && b < 1) stretch = 1 - Math.sin(b * Math.PI) * .16;
+      if (t > T.land + .5) rot = Math.sin((t - T.land - .4) * Math.PI * 2) * 3.5 * ease(span(t, T.land + .5, T.land + 1.5)); // дуундаа найгана
     }
     put(cat, cx, cy, rot, cs, 96, 104, stretch);
     rocket.style.visibility = rocketOn ? 'visible' : 'hidden';
@@ -392,7 +466,7 @@ const NyLetters = (() => {
   };
   requestAnimationFrame(draw);
 
-  const reset = (from) => { stage.classList.remove('closed'); end.classList.remove('show'); iris.className = 'cs-iris'; speech.classList.remove('show'); fired = new Set(); lastPen = -1; parts = []; ig.clearRect(0, 0, W, H); merryAt = 0; merry.classList.remove('show'); kid.classList.remove('show'); face(); clock = performance.now() - from * 1000; cues.forEach(([when], i) => { if (when < from - .2) fired.add(i); }); };
+  const reset = (from) => { stage.classList.remove('closed'); end.classList.remove('show'); speech.classList.remove('show'); fired = new Set(); lastPen = -1; parts = []; ig.clearRect(0, 0, W, H); merryAt = 0; merry.classList.remove('show'); kid.classList.remove('show'); face(); clock = performance.now() - from * 1000; cues.forEach(([when], i) => { if (when < from - .2) fired.add(i); }); };
   const open = () => { document.body.classList.add('ny-on', 'cs-quiet'); stage.classList.add('show'); };
   // Хожуу орвол: муур пуужингийнхаа хажууд хүлээсээр унтчихсан
   const waitForHer = () => {
@@ -409,14 +483,14 @@ const NyLetters = (() => {
   const countdown = () => {
     const ms = NEW_YEAR - Date.now(), left = Math.max(0, Math.ceil(ms / 1000));
     if (left === shown) return;
-    if (shown === null) { counting = true; night(); NyMusic.play(); } // тоолол эхлэхтэй зэрэг дуу эхэлнэ
+    if (shown === null) { counting = true; night(); NyMusic.part('count', Math.max(0, ms) / 1000); } // тоолол эхлэхтэй зэрэг дуу эхэлнэ
     shown = left;
     document.body.classList.add('ny-on'); box.classList.add('show');
     if (left <= 4 && clock === null) { open(); reset(-Math.max(0, ms) / 1000); }
     num.className = 'ny-num'; void num.offsetWidth;
-    if (left > 0) { num.textContent = left; num.classList.add('beat'); return; }
+    if (left > 0) { num.textContent = left; num.classList.add('beat'); setTimeout(countdown, ms - (left - 1) * 1000 + 2); return; } // тоо дууны цохилттойгоо яг зэрэг солигдоно
     counting = false; num.textContent = '';
-    NyMusic.stop(.05); // яг 00:00-д... юу ч болохгүй
+    NyMusic.stop(.02); // яг 00:00-д... юу ч болохгүй
   };
 
   // Шоуны үед утасны дэлгэц унтрахаас сэргийлнэ
@@ -439,6 +513,7 @@ const NyLetters = (() => {
     }
     if (beat++ % 10 === 0) keepAwake(busyNow || (!locked && now > NEW_YEAR - 600000 && now < NEW_YEAR));
     if (locked || $('#p-lock').classList.contains('active') || document.body.classList.contains('intro')) { settled = 0; return; }
+    if (!counting && shown === null && NEW_YEAR - now > 10000 && NEW_YEAR - now <= 10110) { setTimeout(tick, NEW_YEAR - now - 10000 + 1); return; }
     if (counting || (now < NEW_YEAR && NEW_YEAR - now <= 10000)) { countdown(); return; }
     if (now >= NEW_YEAR && !seen && !busyNow) { if (++settled > 14) { settled = 0; waitForHer(); } } else settled = 0;
   };

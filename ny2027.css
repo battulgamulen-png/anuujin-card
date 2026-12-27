@@ -37,10 +37,6 @@ body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
 .cs .mascot.talk .head { animation: csNod .34s ease; }
 @keyframes csMouth { 40% { transform: translateX(-50%) scale(1.5, 2); } }
 @keyframes csNod { 40% { transform: translateY(-3px) rotate(-3deg); } }
-.cs-iris { position: absolute; width: 0; height: 0; }
-.cs-iris::before { content: ""; position: absolute; left: 0; top: 0; width: 260vmax; height: 260vmax; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 300vmax #05071a; visibility: hidden; transition: width 1.5s cubic-bezier(.6, 0, .2, 1), height 1.5s cubic-bezier(.6, 0, .2, 1); }
-.cs-iris.small::before { visibility: visible; width: 150px; height: 150px; }
-.cs-iris.shut::before { width: 0; height: 0; transition-duration: .6s; }
 .cs.closed { background: #05071a; pointer-events: auto; }
 .cs.closed > :not(.cs-end) { visibility: hidden !important; }
 .cs-end { bottom: auto; top: 47%; color: #ffd9a0; font-size: 26px; transition-duration: 2s; }
@@ -67,6 +63,7 @@ body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
 .lt-roll { position: absolute; left: 0; right: 0; top: 31%; bottom: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; outline: 0; padding: 0 28px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent); transition: opacity 1s ease; }
 .lt-roll::-webkit-scrollbar { display: none; }
 .lt-pad { height: 62vh; }
+.lt-pad:first-child { height: 24vh; }
 .lt time { display: block; margin: 0 0 8px; color: #ffd9a0; font: 700 11px var(--sans); letter-spacing: .18em; text-transform: uppercase; }
 .lt h2 { margin: 0; font-size: min(11vw, 46px); line-height: 1.05; }
 .lt-list { padding: 76px 0 30px; }
