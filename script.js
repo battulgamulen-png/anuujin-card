@@ -839,7 +839,7 @@ const startNewYear = () => {
 // ── Онцгой өдрүүд (?special=birthday гэж урьдчилж үзэж болно) ──
 const SPECIAL_DAYS = [
   { key: 'birthday', match: (m, d) => m === 6 && d === 30, badge: 'Төрсөн өдрийн мэнд ✦', title: 'Төрсөн өдрийн мэнд<br /><em>Ануужин минь!</em>', effect: 'confetti', cake: true },
-  { key: 'newyear', match: (m, d) => (m === 12 && d === 31) || (m === 1 && d === 1), badge: 'Шинэ жил ✦', title: 'Ануужинд<br /><em>Шинэ жилийн мэнд!</em>', effect: 'snow' },
+  { key: 'newyear', match: (m, d) => (m === 12 && d === 31) || (m === 1 && d === 1), badge: 'Шинэ жил ✦', title: dalianNow().date.endsWith('12-31') ? 'Шинэ жил<br /><em>ойртож байна</em>' : 'Ануужинд<br /><em>Шинэ жилийн мэнд!</em>', effect: 'snow' },
   { key: 'tsagaansar', match: (m, d, iso) => ['2027-02-07', '2027-02-08', '2027-02-09'].includes(iso), badge: 'Цагаан сар ✦', title: 'Ануужин<br /><em>амар байна уу?</em>', effect: 'confetti' },
   { key: 'valentine', match: (m, d) => m === 2 && d === 14, badge: 'Valentine ✦', title: 'Ануужинд<br /><em>хайрын өдрийн мэнд!</em>', effect: 'confetti' },
 ];

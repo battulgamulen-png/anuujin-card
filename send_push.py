@@ -69,6 +69,8 @@ def auto_message():
     """Хуваарьт ажиллах үед цагаас нь хамаарч өглөөний тойм эсвэл хичээлийн сануулга гаргана."""
     data = load_schedule()
     now = dalian_now()
+    if now.strftime("%Y-%m-%d %H:%M") >= "2027-01-02 14:00":  # сайт хаагдсан
+        return None
     minutes = now.hour * 60 + now.minute
     lessons, week = lessons_today(data, now)
     if 7 * 60 + 15 <= minutes < 7 * 60 + 45:  # Өглөөний тойм (07:30-д ажиллана)
