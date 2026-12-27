@@ -21,7 +21,7 @@ def events(now):
         day = today + timedelta(days=offset)
         if (day.month, day.day) == (1, 1):
             yield (f"newyear-{day:%Y}", day, timedelta(hours=8),
-                   {"title": "Шинэ жилийн мэнд ✦", "body": "Ануужинд шинэ жилийн мэнд хүргэе!", "tag": "newyear"})
+                   {"title": "Танд шинэ жилийн мэндчилгээ ирлээ ✦", "body": "Дарж нээгээрэй 🐱", "tag": "newyear"})
         # Агуулга хоосон бол send_push.py өдрийн зурхайг явуулна
         yield f"morning-{day:%Y-%m-%d}", day + timedelta(hours=8, minutes=30), timedelta(hours=3), {}
 
