@@ -188,7 +188,7 @@ const NyLetters = (() => {
   const root = document.createElement('div');
   root.className = 'lt';
   root.innerHTML = `<svg class="lt-sky" viewBox="0 0 200 120" aria-hidden="true">${SEG.map(([a, b]) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" pathLength="1"/>`).join('')}</svg>
-    <div class="lt-roll" tabindex="0"><div class="lt-pad"></div><h2>Чиний явуулсан<br /><em>мессежүүд</em></h2><div class="lt-list"></div>
+    <div class="lt-roll" tabindex="0"><div class="lt-pad"></div><h2>Надад ирүүлсэн<br /><em>мессежүүд</em></h2><div class="lt-list"></div>
     <div class="lt-pad"></div></div>`;
   document.body.append(root);
   const svg = root.querySelector('svg'), roll = root.querySelector('.lt-roll'), list = root.querySelector('.lt-list');
@@ -269,7 +269,7 @@ const NyLetters = (() => {
     'Харамсалтай нь энэ сайтаа маргааш 14:00 цагт, анх нээсэн цагтаа хаахаар боллоо, уучлаараай 🥲',
     'Баяртай! 👋',
   ];
-  const TWIST = ['Ийм юм ч гэж байдаггүймаа хүүхэд минь 😹', 'Энэ сайт хэзээ ч хаагдахгүй ээ, өөкэ, өдөр болгон ороорой 💖', 'Анхаарал хандуулсан явдалд талархъя']; // хамгийн төгсгөлд кино шиг ухраагаад хэлнэ: сайт хаагдахгүй
+  const TWIST = ['Хаана ч гэж байхгүй шүү 😹', 'Энэ сайт хэзээ ч хаагдахгүй ээ, тоглосиймаа, өдөр болгон ороорой 💖', 'Анхаарал хандуулсан явдалд талархъя']; // хамгийн төгсгөлд кино шиг ухраагаад хэлнэ: сайт хаагдахгүй
   const box = el('ny'), num = el('ny-num');
   box.append(num);
   const stage = el('cs'), canvas = el('', 'canvas'), hill = el('cs-hill'), rocket = el('cs-rocket'), flash = el('cs-flash'), hint = el('cs-hint'), speech = el('cs-speech');
