@@ -844,21 +844,27 @@ const SPECIAL_DAYS = [
   { key: 'valentine', match: (m, d) => m === 2 && d === 14, badge: 'Valentine ✦', title: 'Ануужинд<br /><em>хайрын өдрийн мэнд!</em>', effect: 'confetti' },
 ];
 const dropConfetti = () => {
+  if (document.body.classList.contains('cs-quiet')) return; // шоуны нам гүм үед харагдахгүй тул үүсгэхгүй
   const symbols = ['✦', '✧', '★', '·'];
   const colors = ['#ffd9a0', '#ffffff', '#ffb8c9', '#c9b8ff'];
-  for (let i = 0; i < 28; i++) {
+  let i = 0;
+  const add = () => { // нэг дор 28-ыг биш, кадр бүрт хэдийг нэмнэ: гацахгүй
+    for (let n = 0; n < 4 && i < 28; n++, i++) {
     const piece = document.createElement('span');
     piece.className = 'confetti-piece';
     piece.textContent = symbols[Math.floor(Math.random() * symbols.length)];
     piece.style.setProperty('--x', `${2 + Math.random() * 96}vw`);
-    piece.style.setProperty('--s', `${12 + Math.random() * 14}px`);
+    piece.style.setProperty('--s', `${12 + Math.floor(Math.random() * 4) * 4}px`);
     piece.style.setProperty('--c', colors[Math.floor(Math.random() * colors.length)]);
     piece.style.setProperty('--d', `${1.8 + Math.random() * 1.4}s`);
     piece.style.setProperty('--r', `${-540 + Math.random() * 1080}deg`);
     piece.style.animationDelay = `${Math.random() * 0.5}s`;
     document.body.appendChild(piece);
     piece.addEventListener('animationend', () => piece.remove());
-  }
+    }
+    if (i < 28) requestAnimationFrame(add);
+  };
+  add();
 };
 {
   const forced = params.get('special');

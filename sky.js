@@ -293,11 +293,20 @@
 
   const app = document.getElementById('app');
   const glassRects = new Float32Array(MAX_GLASS * 4), glassMeta = new Float32Array(MAX_GLASS * 4);
+  const glassEls = document.getElementsByClassName('lg');
+  // Шил сүүлд зурснаас хөдөлсөн эсэх: хөдлөөгүй бол завсрын кадрт дахин зурахгүй (утасны график чипийн ажил хоёр дахин багасна)
+  const drawnRects = new Float32Array(MAX_GLASS * 4), drawnMeta = new Float32Array(MAX_GLASS * 4);
+  let drawnCount = -1;
+  const glassMoved = (count) => {
+    let moved = count !== drawnCount;
+    for (let i = 0; i < count * 4 && !moved; i++) moved = Math.abs(glassRects[i] - drawnRects[i]) > .05 || Math.abs(glassMeta[i] - drawnMeta[i]) > .002;
+    return moved;
+  };
   const collectGlass = (dt) => {
     const H = canvas.height, vw = window.innerWidth, vh = window.innerHeight;
     const appAlpha = app ? parseFloat(getComputedStyle(app).opacity) : 1;
     let n = 0;
-    for (const el of document.querySelectorAll('.lg')) {
+    for (const el of glassEls) {
       if (n >= MAX_GLASS) break;
       const b = el.getBoundingClientRect();
       if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > vh || b.right < 0 || b.left > vw) continue;
@@ -411,11 +420,14 @@
     }
     if (!useGlass) return;
 
-    // Тэнгэрийн зургийг шилээр харж дэлгэцэнд гаргана
+    // Тэнгэрийн зургийг шилээр харж дэлгэцэнд гаргана. Шоуны үед нүүр нуугдсан тул шил хайхгүй
+    const hiddenApp = drawnCount === 0 && document.body.classList.contains('ny-on');
+    const count = hiddenApp ? 0 : collectGlass(dt);
+    if (!drawSky && !glassMoved(count)) return;
+    drawnRects.set(glassRects); drawnMeta.set(glassMeta); drawnCount = count;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.BLEND);
     bind(glassProg, quad, 2); u = glassProg.u;
-    const count = collectGlass(dt);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr);
     gl.uniform1f(u.uLight, document.body.dataset.scheme === 'light' ? 1 : 0);
