@@ -11,7 +11,6 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 DALIAN = timezone(timedelta(hours=8))
-SITE_CLOSES = datetime(2027, 1, 2, 14, tzinfo=DALIAN)  # сайт хаагдсанаас хойш мэдэгдэл явахгүй
 MAX_WAIT = timedelta(hours=5, minutes=30)  # GitHub-ийн нэг ажил 6 цагаас хэтрэхгүй
 
 
@@ -29,7 +28,7 @@ def events(now):
 
 def pick(now, was_sent):
     for key, at, grace, message in sorted(events(now), key=lambda e: e[1]):
-        if at < SITE_CLOSES and at - MAX_WAIT <= now <= at + grace and not was_sent(key):
+        if at - MAX_WAIT <= now <= at + grace and not was_sent(key):
             return key, at, message
     return None
 

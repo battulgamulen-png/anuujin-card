@@ -1,4 +1,4 @@
-// 2027 оны шоу: хөгжим, мессежүүд, муурны салют, сайт хаагдах
+// 2027 оны шоу: хөгжим, мессежүүд, муурны салют
 // "Auld Lang Syne" (ардын ая) ксилофон, том-па басс, исгэрээгээр тоглоомтой хувилбар. Файл хэрэггүй, хөтөч өөрөө тоглуулна.
 const NyMusic = (() => {
   const BEAT = 60 / 120;
@@ -92,6 +92,11 @@ const NyMusic = (() => {
   };
   // Шүхэр: найгаж буух зуур уруудах хонхнууд
   const scheduleDrift = (ctx, out, t, seconds) => [96, 91, 93, 88, 91, 86, 88, 84, 86, 81, 84, 79].forEach((m, i) => note(ctx, out, m, t + seconds * i / 12, .09, .7, XYLO));
+  // Хуурцаг ухраах: ая нь хойноосоо урагшаа, шуугиантай хурдан тоглоно
+  const scheduleRewind = (ctx, out, t, seconds) => {
+    const back = [...MELODY, ...MELODY].reverse(), step = seconds / back.length;
+    back.forEach(([m], i) => { note(ctx, out, m + 24 + (i % 3), t + i * step, .1, .06, PLUCK, 'triangle'); if (i % 2) shake(ctx, out, t + i * step, .09); });
+  };
   const build = (ctx) => {
     const master = ctx.createGain(), bus = ctx.createGain(), delay = ctx.createDelay(1), fb = ctx.createGain(), soft = ctx.createBiquadFilter();
     delay.delayTime.value = BEAT * 2 / 3; fb.gain.value = .12; soft.type = 'lowpass'; soft.frequency.value = 2400;
@@ -118,6 +123,7 @@ const NyMusic = (() => {
       graph.master.gain.setValueAtTime(.9, ctx.currentTime);
       if (kind === 'count') scheduleCount(ctx, graph.bus, ctx.currentTime + seconds - 10); // seconds: 00:00 хүртэл үлдсэн
       if (kind === 'fly') scheduleFly(ctx, graph.bus, ctx.currentTime, seconds);
+      if (kind === 'rewind') scheduleRewind(ctx, graph.bus, ctx.currentTime, seconds);
       if (kind === 'drift') scheduleDrift(ctx, graph.bus, ctx.currentTime, seconds);
     },
     // Жижиг дуу чимээ: бүгдийг хөтөч өөрөө үүсгэнэ
@@ -142,6 +148,8 @@ const NyMusic = (() => {
       if (kind === 'cricket') for (let i = 0; i < 6; i++) tone(4300, 4200, (i % 3) * .07 + (i > 2 ? .6 : 0), .05, .035);
       if (kind === 'launch') { noise(1.5, 'bandpass', 300, 3200, .7, (k) => Math.min(1, k * 12) * (1 - k)); tone(260, 1500, 0, 1.1, .07); }
       if (kind === 'boom') { noise(1, 'lowpass', 1400, 60, .8, (k) => (1 - k) ** 3); tone(110, 38, 0, .6, .4); }
+      if (kind === 'clap') noise(2.6, 'bandpass', 1300, 1700, 1.1, (k) => (Math.random() < .035 ? 1 : .05) * Math.min(1, k * 8) * (1 - k)); // алга ташилт
+      if (kind === 'scratch') { noise(.28, 'bandpass', 2600, 350, 1, (k) => 1 - k); tone(900, 140, 0, .22, .12, 'sawtooth'); }
       if (kind === 'hop') tone(320, 560, 0, .12, .07);
       if (kind === 'talk') { const f = 620 + Math.random() * 260; tone(f, f * 1.45, 0, .09, .1, 'triangle'); tone(f * 1.45, f * .95, .09, .14, .09, 'triangle'); }
       if (kind === 'land') { tone(520, 780, 0, .12, .09); tone(780, 1040, .1, .2, .08); }
@@ -214,7 +222,7 @@ const NyLetters = (() => {
     for (let i = LETTERS.length; i < 5; i++) addStar(i);
     svg.classList.add('joined'); root.classList.add('ended');
     setTimeout(() => NyMusic.stop(1), 3600);
-    setTimeout(() => { on = false; root.classList.remove('show'); done?.(); }, 4800);
+    setTimeout(() => { on = false; done?.(); }, 4800);
   };
   const tick = (now) => {
     if (!on) return;
@@ -226,6 +234,19 @@ const NyLetters = (() => {
     if (lit.size === items.length && roll.scrollTop >= roll.scrollHeight - roll.clientHeight - 2) finish();
   };
   return {
+    // Мессежүүд доошоо хурдтай ухарч, одод нь нэг нэгээрээ унтарна
+    rewind(ms, after) {
+      on = false; root.classList.remove('ended'); svg.classList.remove('joined'); root.classList.add('show');
+      const from = roll.scrollHeight - roll.clientHeight, t0 = performance.now(), stars = [...svg.querySelectorAll('g')];
+      const step = (now) => {
+        const k = Math.max(0, Math.min(1, (now - t0) / ms));
+        roll.scrollTop = from * (1 - k * k * (3 - 2 * k));
+        while (stars.length && stars.length > svg.dataset.n * (1 - k)) stars.pop().remove();
+        if (k < 1) { requestAnimationFrame(step); return; }
+        root.classList.remove('show'); after();
+      };
+      svg.dataset.n = stars.length; requestAnimationFrame(step);
+    },
     open(after) {
       done = after; lit = new Set(); y = 0; down = false;
       svg.classList.remove('joined'); svg.querySelectorAll('g').forEach((g) => g.remove()); root.classList.remove('ended');
@@ -239,29 +260,29 @@ const NyLetters = (() => {
 {
   const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
   const NEW_YEAR = Date.UTC(2026, 11, 31, 16); // 1-1-ний 00:00 (Улаанбаатар, Далиан)
-  const CLOSE_AT = Date.UTC(2027, 0, 2, 6); // 1-2-ны 14:00
+  const SHOW_ENDS = Date.UTC(2027, 0, 31, 16); // 1-р сарын эцэс хүртэл дахин үзэх товчтой, дараа нь өөрөө алга болно
   const SEEN_KEY = 'anuujin-ny27';
   const CAT_SAYS = [
     '27 ондоо аз жаргалаар дүүрэн байгаарай хүүхдээ 🥳✨',
     'Аа мөн амжилт бүтээл ихтэй, арвин их мөнгөтэй, хичээл номыг уйлуулсан жил болгоё',
     'Энэ маань хэдхэн сар ч гэсэн, багахан ч гэсэн хэрэг болсон байх аа гэж найдаж байна аа 🐱💛',
-    'Сайтаа маргааш 14:00 цагт, анх нээгдсэн цагт нь хаая даа, уучлаараай 🥲',
+    'Харамсалтай нь энэ сайтаа маргааш 14:00 цагт, анх нээсэн цагтаа хаахаар боллоо, уучлаараай 🥲',
     'Баяртай! 👋',
   ];
+  const TWIST = ['Ийм юм ч гэж байдаггүймаа хүүхэд минь 😹', 'Энэ сайт хэзээ ч хаагдахгүй ээ, өөкэ, өдөр болгон ороорой 💖', 'Анхаарал хандуулсан явдалд талархъя']; // хамгийн төгсгөлд кино шиг ухраагаад хэлнэ: сайт хаагдахгүй
   const box = el('ny'), num = el('ny-num');
   box.append(num);
-  const stage = el('cs'), canvas = el('', 'canvas'), hill = el('cs-hill'), rocket = el('cs-rocket'), flash = el('cs-flash'), hint = el('cs-hint'), end = el('cs-end'), speech = el('cs-speech');
+  const stage = el('cs'), canvas = el('', 'canvas'), hill = el('cs-hill'), rocket = el('cs-rocket'), flash = el('cs-flash'), hint = el('cs-hint'), speech = el('cs-speech');
   const merry = el('cs-merry'), kid = el('cs-merry cs-kid');
   merry.textContent = 'Ануужин хүүхдэд'; kid.textContent = 'шинэ оны мэндээ ✦';
   const WORD = .5, READ = 2; // үг бүр дууны цохилт дээр (120 bpm), дараа нь уншиж амжих хугацаа (сек)
-  const say = (text) => { speech.innerHTML = (dalianNow().date === '2027-01-02' ? text.replace('маргааш', 'өнөөдөр') : text).split(' ').map((w) => `<span>${w}</span>`).join(' '); speech.classList.add('show'); };
+  const say = (text) => { speech.innerHTML = text.split(' ').map((w) => `<span>${w}</span>`).join(' '); speech.classList.add('show'); };
   rocket.innerHTML = '<svg viewBox="0 0 28 92"><path d="M14 58v34" stroke="#c9a77a" stroke-width="3"/><path d="M5 50l-5 14h9zM23 50l5 14h-9z" fill="#7fb2e5"/><path d="M5 20h18v38H5z" fill="#e4566f"/><path d="M5 29h18v6H5zM5 42h18v6H5z" fill="#ffe2b0"/><path d="M14 0l12 21H2z" fill="#ffd166"/></svg>';
   const cat = mascot.cloneNode(true);
   cat.removeAttribute('id'); cat.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
   cat.tabIndex = -1;
   hint.textContent = 'дарж сэрээ';
-  end.textContent = '✦';
-  stage.append(canvas, merry, kid, hill, rocket, cat, speech, flash, hint, end);
+  stage.append(canvas, merry, kid, hill, rocket, cat, speech, flash, hint);
   document.body.append(box, stage);
   const face = (...names) => { cat.className = ['mascot', 'cold', 'snowy', ...names].join(' '); };
   face();
@@ -323,7 +344,7 @@ const NyLetters = (() => {
 
   // Секундээр: цаг бүрт нэг удаа болох үйлдлүүд
   const T = { fuse1: .5, dud1: 1.7, fuse2: 3.3, puff: 4.4, creep: 5.9, peek: 7, relit: 8, go: 8.45, off: 9.4, write: 9.9, done: 16.2, land: 20.2 };
-  let writing = merry, merryAt = 0, clock = null, fired = new Set(), last = 0, asleep = false, reading = false, closed = false, counting = false;
+  let writing = merry, merryAt = 0, clock = null, fired = new Set(), last = 0, asleep = false, reading = false, counting = false;
   let seen = false;
   try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch { /* хувийн горим */ }
   const cues = [
@@ -346,16 +367,16 @@ const NyLetters = (() => {
   ];
   // Муурны үг: мөр бүр тусдаа, үг бүрт ам нь хөдөлж "мяв" гэнэ
   for (let i = 1; i <= 5; i++) cues.push([-4 + i * .5, () => NyMusic.sfx('hop')]); // орж ирэхдээ цохилт бүрт дэгээнэ
+  const talkWord = (i) => { speech.children[i].classList.add('on'); NyMusic.sfx('talk'); cat.classList.remove('talk'); void cat.offsetWidth; cat.classList.add('talk'); };
   let at = T.land + .9;
   CAT_SAYS.forEach((text, n) => {
     cues.push([at, () => { say(text); if (n === CAT_SAYS.length - 2) NyMusic.soften(); if (n === CAT_SAYS.length - 1) face('sooty', 'bye'); }]); // баяртай гэхдээ даллана
-    text.split(' ').forEach((_, i) => cues.push([at + .5 + i * WORD, () => { speech.children[i].classList.add('on'); NyMusic.sfx('talk'); cat.classList.remove('talk'); void cat.offsetWidth; cat.classList.add('talk'); }]));
+    text.split(' ').forEach((_, i) => cues.push([at + .5 + i * WORD, () => talkWord(i)]));
     at += .5 + text.split(' ').length * WORD + READ;
     cues.push([at - .3, () => speech.classList.remove('show')]);
   });
   const BYE = at;
-  cues.push([BYE, () => { seen = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* хувийн горим */ } }]);
-  // ── Нүүрний товч: он солигдтол түгжээтэй, дараа нь хаагдах хүртэлх цаг явна ──
+  // ── Нүүрний товч: он солигдтол түгжээтэй, дараа нь шоуг дахин үзнэ ──
   const row = el('ny-row'), farewell = el('special-badge countdown cs-left', 'button'), toast = el('ny-toast');
   farewell.type = 'button';
   farewell.innerHTML = '<span></span><b></b>';
@@ -370,8 +391,7 @@ const NyLetters = (() => {
   };
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const renderRow = () => {
-    const pad = (n) => String(n).padStart(2, '0'), left = Math.max(0, Math.floor((CLOSE_AT - Date.now()) / 1000));
-    setText(farewell.firstChild, opened() ? `Сайт хаагдахад ${pad(Math.floor(left / 3600))}:${pad(Math.floor(left % 3600 / 60))}:${pad(left % 60)}` : '🐾 Битгий дар');
+    setText(farewell.firstChild, opened() ? '🎆 Шоуг дахин үзэх' : '🐾 Битгий дар');
     setText(farewell.lastChild, opened() ? '▶ 🐱' : '🔒');
   };
   // Сайтын өөрийн дуу тоглож байвал түр зогсооно
@@ -382,17 +402,52 @@ const NyLetters = (() => {
     if (clock !== null) return;
     NyMusic.arm(); night(); open(); reset(-4); NyMusic.part('count', 4);
   };
-  const readLetters = () => { clock = null; reading = true; night(); stage.classList.remove('show'); NyLetters.open(goHome); };
+  const readLetters = () => { clock = null; reading = true; night(); stage.classList.remove('show'); NyLetters.open(rewind); };
   const goHome = () => {
     clock = null; reading = false; stage.classList.remove('show'); document.body.classList.remove('ny-on', 'cs-quiet'); box.classList.remove('show');
-    setTimeout(() => { if (clock !== null || closed) return; stage.classList.remove('closed'); end.classList.remove('show'); merry.classList.remove('show'); kid.classList.remove('show'); ig.clearRect(0, 0, W, H); }, 900);
+    setTimeout(() => { if (clock !== null) return; merry.classList.remove('show'); kid.classList.remove('show'); ig.clearRect(0, 0, W, H); }, 900);
     override.phase = 'auto'; applySky(); renderRow(); go(0);
   };
-  // 1-2-ны 14:00-өөс хойш: хар тэнгэр, ганц од
-  const closeSite = () => {
-    closed = true; hushSite(); NyMusic.stop(); app.inert = true; tabbar.inert = true;
-    document.body.classList.add('ny-on', 'cs-quiet'); stage.classList.add('show', 'closed'); end.classList.add('show');
+  // ── Ухраалт: мессежүүд → «Баяртай» → «...хаахаар боллоо» дээр зогсоод, муур үнэнээ хэлнэ ──
+  const rew = el('ny-rew'); rew.innerHTML = '<b>◀◀ REW</b><i></i>'; document.body.append(rew);
+  const BACK = BYE + 1, CUT = BACK + .55, STOP = CUT + .45, LETTERS_BACK = 2.4;
+  let tape;
+  const rewind = () => {
+    let sec = 150; clearInterval(tape);
+    tape = setInterval(() => { sec = Math.max(0, sec - 2); rew.lastChild.textContent = `00:0${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 45);
+    document.body.classList.add('ny-tape'); rew.classList.add('show');
+    NyMusic.part('rewind', LETTERS_BACK + STOP - BACK);
+    NyLetters.rewind(LETTERS_BACK * 1000, () => {
+      reading = false; stage.classList.add('show'); document.body.classList.remove('cs-quiet');
+      fired = new Set(cues.flatMap(([when], i) => (when < BACK ? [i] : [])));
+      clock = performance.now() - BACK * 1000;
+    });
   };
+  const allWords = (cls, on = true) => [...speech.children].forEach((w) => w.classList.toggle(cls, on));
+  cues.push(
+    [BACK, () => { face('sooty', 'bye'); say(CAT_SAYS.at(-1)); allWords('on'); }],
+    [BACK + .25, () => speech.lastElementChild.classList.remove('on')],
+    [BACK + .4, () => allWords('on', false)],
+    [CUT, () => { face('sooty'); say(CAT_SAYS.at(-2)); allWords('on'); }],
+    [STOP, () => { clearInterval(tape); document.body.classList.remove('ny-tape'); rew.classList.remove('show'); NyMusic.stop(.02); NyMusic.sfx('scratch'); face('sooty', 'wide'); }],
+    [STOP + 1.1, () => { NyMusic.sfx('hop'); [...speech.children].forEach((w, i) => setTimeout(() => w.classList.add('no'), i * 45)); }], // «хаахаар боллоо» дээр зураас татна
+    [STOP + 2.3, () => speech.classList.remove('show')],
+    [STOP + 2.5, () => { NyMusic.stop(.05); NyMusic.play(); }],
+  );
+  let tw = STOP + 2.6;
+  TWIST.forEach((text, n) => {
+    const words = text.split(' ').length;
+    cues.push([tw, () => { face('sooty'); say(text); }]);
+    for (let i = 0; i < words; i++) cues.push([tw + .5 + i * WORD, () => talkWord(i)]);
+    const final = n === TWIST.length - 1;
+    // Төгсгөлд нь муур тонгойж ёсолно
+    if (final) cues.push([tw + .7 + words * WORD, () => { face('sooty', 'bow'); NyMusic.sfx('clap'); dropConfetti(); setTimeout(dropConfetti, 700); }]);
+    tw += .5 + words * WORD + (final ? 0 : READ);
+    if (!final) cues.push([tw - .3, () => speech.classList.remove('show')]);
+  });
+  const DONE = tw;
+  cues.push([DONE, () => { seen = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* хувийн горим */ } }]);
+  cues.push([DONE + 3.4, () => { speech.classList.remove('show'); NyMusic.stop(.8); }], [DONE + 4.2, () => goHome()]);
   cues.push([BYE, readLetters]); // даллаж байхад нь мессежүүд рүү шууд уусна: хоосон завсар гарвал дууслаа гэж бодоод гарчихна
   const pathAt = (k) => path[Math.max(0, Math.min(path.length - 1, Math.floor(k * (path.length - 1))))];
   const put = (node, x, y, rot, scale, w, h, stretch = 1) => { node.style.transform = `translate(${x - w / 2}px, ${y - h}px) rotate(${rot}deg) scale(${scale / Math.sqrt(stretch)}, ${scale * stretch})`; };
@@ -439,7 +494,7 @@ const NyLetters = (() => {
       const [ex, ey] = path.at(-1), k = span(t, T.done, T.land), s = ease(k);
       cs = mix(.5, 1, s); cx = mix(ex, home, s) + Math.sin(k * 11) * 26 * (1 - k); cy = mix(ey + 24, G, k ** 1.15); rot = Math.cos(k * 11) * 11 * (1 - k);
       const b = span(t, T.land, T.land + .5); if (b > 0 && b < 1) stretch = 1 - Math.sin(b * Math.PI) * .16;
-      if (t > T.land + .5) rot = Math.sin((t - T.land - .4) * Math.PI * 2) * 3.5 * ease(span(t, T.land + .5, T.land + 1.5)); // дуундаа найгана
+      if (t > T.land + .5 && !cat.classList.contains('bow')) rot = Math.sin((t - T.land - .4) * Math.PI * 2) * 3.5 * ease(span(t, T.land + .5, T.land + 1.5)); // дуундаа найгана
     }
     put(cat, cx, cy, rot, cs, 96, 104, stretch);
     rocket.style.visibility = rocketOn ? 'visible' : 'hidden';
@@ -466,7 +521,7 @@ const NyLetters = (() => {
   };
   requestAnimationFrame(draw);
 
-  const reset = (from) => { stage.classList.remove('closed'); end.classList.remove('show'); speech.classList.remove('show'); fired = new Set(); lastPen = -1; parts = []; ig.clearRect(0, 0, W, H); merryAt = 0; merry.classList.remove('show'); kid.classList.remove('show'); face(); clock = performance.now() - from * 1000; cues.forEach(([when], i) => { if (when < from - .2) fired.add(i); }); };
+  const reset = (from) => { speech.classList.remove('show'); fired = new Set(); lastPen = -1; parts = []; ig.clearRect(0, 0, W, H); merryAt = 0; merry.classList.remove('show'); kid.classList.remove('show'); face(); clock = performance.now() - from * 1000; cues.forEach(([when], i) => { if (when < from - .2) fired.add(i); }); };
   const open = () => { document.body.classList.add('ny-on', 'cs-quiet'); stage.classList.add('show'); };
   // Хожуу орвол: муур пуужингийнхаа хажууд хүлээсээр унтчихсан
   const waitForHer = () => {
@@ -502,9 +557,8 @@ const NyLetters = (() => {
     } else if (!want && wake?.release) wake.release();
   };
   const tick = () => {
-    if (closed) return;
     const now = Date.now(), busyNow = clock !== null || asleep || reading || counting;
-    if (now >= CLOSE_AT && (!busyNow || asleep)) { closeSite(); return; }
+    if (now >= SHOW_ENDS && !busyNow) { row.remove(); return; }
     renderRow();
     if (now >= NEW_YEAR && !turned) { // хуудас нээлттэй байхад он солигдвол гарчиг, огноо шинэчлэгдэнэ
       turned = true;
@@ -521,7 +575,7 @@ const NyLetters = (() => {
   setInterval(tick, 100);
 
   // iPhone дээр дуу товшилтын дараа л гардаг тул шинэ жилийн үеэр товшилт бүрт бэлдэнэ
-  const arm = () => { const now = Date.now(); if (now > NEW_YEAR - 6 * 3600000 && now < CLOSE_AT) NyMusic.arm()?.catch?.(() => {}); };
+  const arm = () => { const now = Date.now(); if (now > NEW_YEAR - 6 * 3600000 && now < SHOW_ENDS) NyMusic.arm()?.catch?.(() => {}); };
   for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, arm, { passive: true });
 
   // Дундуур нь өөр апп руу орвол шоу зогссон газраасаа үргэлжилнэ

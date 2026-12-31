@@ -21,10 +21,8 @@ body.ny-on .cs .mascot { position: absolute; left: 0; top: 0; right: auto; botto
 .cs-rocket { position: absolute; left: 0; top: 0; width: 28px; height: 92px; will-change: transform; }
 .cs-rocket svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cs-flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; }
-.cs-hint, .cs-end { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; opacity: 0; transition: opacity .8s ease; color: #2a2148; font: 700 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
-.cs-hint.show, .cs-end.show { opacity: 1; pointer-events: auto; }
-.cs-end button { margin: 0 4px; padding: 12px 24px; border: 0; border-radius: 999px; background: #2a2148; color: #fff; font: 700 13px var(--sans); cursor: pointer; }
-.cs-end button + button { background: #ffd9a0; color: #2a2140; }
+.cs-hint { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; opacity: 0; transition: opacity .8s ease; color: #2a2148; font: 700 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.cs-hint.show { opacity: 1; pointer-events: auto; }
 /* Муур салютаа асаах хүртэл тэнгэр чимээгүй */
 #fx { transition: opacity 1s ease; }
 body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
@@ -37,9 +35,6 @@ body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
 .cs .mascot.talk .head { animation: csNod .34s ease; }
 @keyframes csMouth { 40% { transform: translateX(-50%) scale(1.5, 2); } }
 @keyframes csNod { 40% { transform: translateY(-3px) rotate(-3deg); } }
-.cs.closed { background: #05071a; pointer-events: auto; }
-.cs.closed > :not(.cs-end) { visibility: hidden !important; }
-.cs-end { bottom: auto; top: 47%; color: #ffd9a0; font-size: 26px; transition-duration: 2s; }
 .cs .mascot.bye .paw { animation: csWave .5s ease-in-out infinite alternate; }
 @keyframes csWave { from { transform: translate(2px, -20px) rotate(-10deg); } to { transform: translate(10px, -26px) rotate(20deg); } }
 .cs-merry { position: absolute; left: 50%; padding: 4px 14px 10px; transform: translateX(-50%); white-space: nowrap; color: #ffe9bd; font: italic 600 min(11.4vw, 62px, 7vh)/1.1 var(--serif); text-shadow: 0 0 14px rgba(255, 185, 94, .85), 0 0 34px rgba(255, 160, 70, .45); clip-path: inset(-30px 100% -30px 0); }
@@ -52,7 +47,7 @@ body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
 @media (max-height: 559px) { .cs-speech { padding: 8px 12px; font-size: 16px; } }
 .cs-speech.side { width: 270px; transform: scale(.6); transform-origin: 0 80%; }
 .cs-speech.side.show { transform: none; }
-.cs-speech.side::after { left: -13px; bottom: 20px; border: 12px solid transparent; border-right-color: #fff; border-left: 0; }
+.cs-speech.side::after { left: -8px; top: 50%; bottom: auto; margin-top: -12px; border: 12px solid transparent; border-right-color: #fff; border-left: 0; }
 .lt { position: fixed; inset: 0; z-index: 42; opacity: 0; pointer-events: none; background: linear-gradient(180deg, rgba(5, 7, 26, .35), rgba(5, 7, 26, .72) 45%); color: #f6f3ff; text-align: center; transition: opacity 1.4s ease; }
 .lt.show { opacity: 1; pointer-events: auto; }
 .lt-sky { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 7%); height: 23%; width: min(80vw, 400px); transform: translateX(-50%); overflow: visible; transition: top 1.8s var(--ease), height 1.8s var(--ease); }
@@ -76,3 +71,28 @@ body.cs-quiet #fx, body.cs-quiet .confetti-piece { opacity: 0 !important; }
 .ny-row button { display: inline-flex; align-items: center; min-height: 38px; margin: 0; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); color: var(--ink); font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; }
 .ny-toast { white-space: pre-line; line-height: 1.5; width: max-content; max-width: 100%; position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; padding: 9px 15px; border-radius: 16px; background: #fff; color: #2a2948; font-size: 13px; font-weight: 600; box-shadow: 0 10px 24px rgba(10, 12, 40, .3); opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .ny-toast.show { opacity: 1; transform: none; }
+/* Кино ухраах */
+.cs-speech span.no { color: #aaa7bf; text-decoration: line-through #e4566f 2px; }
+.ny-rew { position: fixed; inset: 0; z-index: 44; visibility: hidden; pointer-events: none; overflow: hidden; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .26) 0 2px, transparent 2px 4px); color: #fff; }
+.ny-rew.show { visibility: visible; }
+.ny-rew b, .ny-rew i { position: absolute; top: calc(env(safe-area-inset-top) + 20px); font: 700 18px/1 ui-monospace, Menlo, monospace; letter-spacing: .06em; text-shadow: 2px 0 rgba(255, 60, 90, .75), -2px 0 rgba(70, 200, 255, .75); }
+.ny-rew b { left: 20px; }
+.ny-rew i { right: 20px; }
+.ny-rew::before, .ny-rew::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46px; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .3) 40%, rgba(255, 255, 255, .08) 60%, transparent); }
+.ny-rew.show::before { animation: nyBand .7s linear infinite; }
+.ny-rew.show::after { height: 14px; animation: nyBand 1.1s -.5s linear infinite; }
+@keyframes nyBand { from { transform: translateY(100vh); } to { transform: translateY(-60px); } }
+body.ny-tape .lt, body.ny-tape .cs { animation: nyJit .16s steps(2) infinite; filter: saturate(.55) contrast(1.1); transition: none; }
+body.ny-tape .lt.show { opacity: 1; }
+@keyframes nyJit { 0% { transform: translate(0, 0); } 50% { transform: translate(3px, -2px); } 100% { transform: translate(-2px, 2px); } }
+@media (prefers-reduced-motion: reduce) { body.ny-tape .lt, body.ny-tape .cs, .ny-rew.show::before, .ny-rew.show::after { animation: none; } }
+/* Төгсгөлийн ёслол: толгой, биеэ бөхийлгөнө */
+.cs .mascot .head, .cs .mascot .body, .cs .mascot .scarf, .cs .mascot .paw, .cs .mascot .head > * { transition: translate .55s var(--ease), scale .55s var(--ease), rotate .55s var(--ease); }
+.cs .mascot .body { transform-origin: 50% 100%; }
+.cs .mascot.bow .head { z-index: 3; translate: 0 13px; scale: 1.03 .95; rotate: 4deg; }
+.cs .mascot.bow .body { scale: 1.08 .92; }
+.cs .mascot.bow .scarf { z-index: -1; translate: 0 8px; }
+.cs .mascot.bow .paw { translate: -27px 5px; }
+.cs .mascot.bow .eye, .cs .mascot.bow .blush, .cs .mascot.bow .nose, .cs .mascot.bow .mouth { translate: 0 10px; }
+.cs .mascot.bow .eye { scale: 1.25 .2; animation: none; }
+.cs .mascot.bow .hat { translate: 6px 7px; }
