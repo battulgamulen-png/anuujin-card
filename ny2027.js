@@ -264,12 +264,12 @@ const NyLetters = (() => {
   const SEEN_KEY = 'anuujin-ny27';
   const CAT_SAYS = [
     '27 ондоо аз жаргалаар дүүрэн байгаарай хүүхдээ 🥳✨',
-    'Аа мөн амжилт бүтээл ихтэй, арвин их мөнгөтэй, хичээл номыг уйлуулсан жил болгоё',
+    'Аа мөн амжилт бүтээл ихтэй, арвин их мөнгөтэй, хичээл номыг уйлуулсан жил болгээ 🏆',
     'Энэ маань хэдхэн сар ч гэсэн, багахан ч гэсэн хэрэг болсон байх аа гэж найдаж байна аа 🐱💛',
     'Харамсалтай нь энэ сайтаа маргааш 14:00 цагт, анх нээсэн цагтаа хаахаар боллоо, уучлаараай 🥲',
     'Баяртай! 👋',
   ];
-  const TWIST = ['Хаана ч гэж байхгүй шүү 😹', 'Энэ сайт хэзээ ч хаагдахгүй ээ, тоглосиймаа, өдөр болгон ороорой 💖', 'Анхаарал хандуулсан явдалд талархъя']; // хамгийн төгсгөлд кино шиг ухраагаад хэлнэ: сайт хаагдахгүй
+  const TWIST = ['Хаана ч гэж байхгүй шүү 😹', 'Энэ сайт хэзээ ч хаагдахгүй ээ, өдөр болгон ороорой 💖', 'Анхаарал хандуулсан явдалд талархъя']; // хамгийн төгсгөлд кино шиг ухраагаад хэлнэ: сайт хаагдахгүй
   const box = el('ny'), num = el('ny-num');
   box.append(num);
   const stage = el('cs'), canvas = el('', 'canvas'), hill = el('cs-hill'), rocket = el('cs-rocket'), flash = el('cs-flash'), hint = el('cs-hint'), speech = el('cs-speech');
@@ -345,8 +345,8 @@ const NyLetters = (() => {
   // Секундээр: цаг бүрт нэг удаа болох үйлдлүүд
   const T = { fuse1: .5, dud1: 1.7, fuse2: 3.3, puff: 4.4, creep: 5.9, peek: 7, relit: 8, go: 8.45, off: 9.4, write: 9.9, done: 16.2, land: 20.2 };
   let writing = merry, merryAt = 0, clock = null, fired = new Set(), last = 0, asleep = false, reading = false, counting = false;
-  let seen = false;
-  try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch { /* хувийн горим */ }
+  let seen = false, sootyDay = ''; // шоуг үзсэн өдөр нь нүүрний муур тортогтойгоо үлдэнэ
+  try { sootyDay = localStorage.getItem(SEEN_KEY) || ''; seen = !!sootyDay; } catch { /* хувийн горим */ }
   const cues = [
     [T.fuse1, () => NyMusic.sfx('fuse')],
     [T.dud1 + .5, () => { NyMusic.sfx('cricket'); }],
@@ -391,7 +391,7 @@ const NyLetters = (() => {
   };
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const renderRow = () => {
-    setText(farewell.firstChild, opened() ? '🎆 Шоуг дахин үзэх' : '🐾 Битгий дар');
+    setText(farewell.firstChild, opened() ? '🎆 Мэндчилгээг дахин үзэх' : '🐾 Битгий дар');
     setText(farewell.lastChild, opened() ? '▶ 🐱' : '🔒');
   };
   // Сайтын өөрийн дуу тоглож байвал түр зогсооно
@@ -406,7 +406,8 @@ const NyLetters = (() => {
   const goHome = () => {
     clock = null; reading = false; stage.classList.remove('show'); document.body.classList.remove('ny-on', 'cs-quiet'); box.classList.remove('show');
     setTimeout(() => { if (clock !== null) return; merry.classList.remove('show'); kid.classList.remove('show'); ig.clearRect(0, 0, W, H); }, 900);
-    override.phase = 'auto'; applySky(); renderRow(); go(0);
+    override.phase = 'auto'; applySky(); renderRow(); go(0); homeCat();
+    setTimeout(() => { if (clock === null) chat(SOOT_LINES[0]); }, 1600);
   };
   // ── Ухраалт: мессежүүд → «Баяртай» → «...хаахаар боллоо» дээр зогсоод, муур үнэнээ хэлнэ ──
   const rew = el('ny-rew'); rew.innerHTML = '<b>◀◀ REW</b><i></i>'; document.body.append(rew);
@@ -446,7 +447,7 @@ const NyLetters = (() => {
     if (!final) cues.push([tw - .3, () => speech.classList.remove('show')]);
   });
   const DONE = tw;
-  cues.push([DONE, () => { seen = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* хувийн горим */ } }]);
+  cues.push([DONE, () => { seen = true; sootyDay = dalianNow().date; try { localStorage.setItem(SEEN_KEY, sootyDay); } catch { /* хувийн горим */ } }]);
   cues.push([DONE + 3.4, () => { speech.classList.remove('show'); NyMusic.stop(.8); }], [DONE + 4.2, () => goHome()]);
   cues.push([BYE, readLetters]); // даллаж байхад нь мессежүүд рүү шууд уусна: хоосон завсар гарвал дууслаа гэж бодоод гарчихна
   const pathAt = (k) => path[Math.max(0, Math.min(path.length - 1, Math.floor(k * (path.length - 1))))];
@@ -556,6 +557,33 @@ const NyLetters = (() => {
       try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch { wake = null; }
     } else if (!want && wake?.release) wake.release();
   };
+  // ── Нүүрний муур: 12-31-ний орой догдолж тоолно, шоуны дараа тортогтойгоо үлдэнэ ──
+  const EVE_LINES = [ // [хэдэн минут үлдэхэд, юу гэх]
+    [1, 'бараг боллоо!!! 🙀'],
+    [3, 'дуугаа нээчихсэн үү? 🔊'],
+    [10, 'одоо битгий гараарай!! 🙀'],
+    [30, 'хагас цаг ч үлдсэнгүй, догдлоод болохгүй нь 😿'],
+    [60, 'нэг цаг ч хүрэхгүй үлдлээ! нэг юм бэлдэж байгаа, шагайж болохгүй шүү 👀'],
+    [180, 'удахгүй шүү, унтаж болохгүй ✨'],
+  ];
+  const SOOT_LINES = ['пуужин их чанга байлаа шүү 😵‍💫', 'тортогоо арилгаж чадахгүй л байна 😿', 'дахиад нисэх үү? би бол бэлэн 🚀', 'үс минь ингэж босдоггүй байсан юм 🙀'];
+  const chat = (text) => { mascotBounce(); mascotSay(text); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => $('#mascotBubble').classList.remove('show'), 5000); };
+  const eveStage = () => { const m = (NEW_YEAR - Date.now()) / 60000; return m > 0 ? EVE_LINES.find(([max]) => m <= max) : undefined; };
+  let toldStage = null, stageWait = 0, sootNext = 0;
+  mascotSaid.add('sleep-2026-12-31'); // энэ шөнө «сайн унтаарай» гэж хэлэхгүй
+  const homeCat = () => {
+    const stage = eveStage(), sooty = sootyDay === dalianNow().date, late = Date.now() - NEW_YEAR;
+    mascot.classList.toggle('sooty', sooty);
+    mascot.classList.toggle('thrilled', !!stage && stage[0] <= 10);
+    if (stage || (late >= 0 && late < 2 * 3600000)) mascot.classList.remove('sleeping');
+    if (!stage || stage === toldStage || mascot.classList.contains('hidden') || document.hidden) { stageWait = 0; return; }
+    if (++stageWait > 40) { toldStage = stage; stageWait = 0; chat(stage[1]); } // «сайн уу» гэснийх нь дараа
+  };
+  mascot.addEventListener('click', () => {
+    const stage = eveStage();
+    if (stage) chat(stage[1]);
+    else if (mascot.classList.contains('sooty') && !mascot.classList.contains('sleeping')) chat(SOOT_LINES[sootNext = (sootNext + 1) % SOOT_LINES.length]);
+  });
   const tick = () => {
     const now = Date.now(), busyNow = clock !== null || asleep || reading || counting;
     if (now >= SHOW_ENDS && !busyNow) { row.remove(); return; }
@@ -567,6 +595,7 @@ const NyLetters = (() => {
     }
     if (beat++ % 10 === 0) keepAwake(busyNow || (!locked && now > NEW_YEAR - 600000 && now < NEW_YEAR));
     if (locked || $('#p-lock').classList.contains('active') || document.body.classList.contains('intro')) { settled = 0; return; }
+    if (!busyNow) homeCat();
     if (!counting && shown === null && NEW_YEAR - now > 10000 && NEW_YEAR - now <= 10110) { setTimeout(tick, NEW_YEAR - now - 10000 + 1); return; }
     if (counting || (now < NEW_YEAR && NEW_YEAR - now <= 10000)) { countdown(); return; }
     if (now >= NEW_YEAR && !seen && !busyNow) { if (++settled > 14) { settled = 0; waitForHer(); } } else settled = 0;

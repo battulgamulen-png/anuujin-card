@@ -15,9 +15,9 @@ body.ny-on .cs .mascot { position: absolute; left: 0; top: 0; right: auto; botto
 .cs .mascot .eye { transition: scale .12s ease; }
 .cs .mascot.wide .eye { scale: 1.5; animation: none; }
 .cs .mascot.squint .eye { scale: 1.2 .25; animation: none; }
-.cs .mascot.sooty .head { background: radial-gradient(circle at 24% 62%, #4a4658 0 9%, transparent 24%), radial-gradient(circle at 78% 34%, #4a4658 0 10%, transparent 27%), radial-gradient(circle at 58% 88%, #5b566b 0 8%, transparent 22%), #ded5d6; }
-.cs .mascot.sooty .body { background: radial-gradient(circle at 70% 40%, #5b566b 0 10%, transparent 30%), #e4dad8; }
-.cs .mascot.sooty .hat { rotate: 24deg; translate: 9px -3px; }
+.mascot.sooty .head { background: radial-gradient(circle at 24% 62%, #4a4658 0 9%, transparent 24%), radial-gradient(circle at 78% 34%, #4a4658 0 10%, transparent 27%), radial-gradient(circle at 58% 88%, #5b566b 0 8%, transparent 22%), #ded5d6; }
+.mascot.sooty .body { background: radial-gradient(circle at 70% 40%, #5b566b 0 10%, transparent 30%), #e4dad8; }
+.mascot.sooty .hat { rotate: 24deg; translate: 9px -3px; }
 .cs-rocket { position: absolute; left: 0; top: 0; width: 28px; height: 92px; will-change: transform; }
 .cs-rocket svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cs-flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; }
@@ -96,3 +96,10 @@ body.ny-tape .lt.show { opacity: 1; }
 .cs .mascot.bow .eye, .cs .mascot.bow .blush, .cs .mascot.bow .nose, .cs .mascot.bow .mouth { translate: 0 10px; }
 .cs .mascot.bow .eye { scale: 1.25 .2; animation: none; }
 .cs .mascot.bow .hat { translate: 6px 7px; }
+/* Нүүрний муур: тортогтой, догдолсон */
+.mascot.sooty .hat { display: block; left: 15px; top: -9px; z-index: 2; width: 34px; height: 17px; border-radius: 17px 17px 3px 3px; background: #7fb2e5; }
+.mascot.sooty .hat::before { content: ""; position: absolute; left: 12px; top: -7px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.mascot.sooty .hat::after { content: ""; position: absolute; left: -3px; bottom: -3px; width: 40px; height: 7px; border-radius: 4px; background: #fff; }
+.mascot.thrilled .cat { animation: nyThrill .42s ease-in-out infinite alternate; }
+@keyframes nyThrill { from { transform: translateY(0) scale(1.04, .95); } to { transform: translateY(-7px) scale(.98, 1.04) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .mascot.thrilled .cat { animation: none; } }
