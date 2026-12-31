@@ -561,7 +561,6 @@ const NyLetters = (() => {
   const EVE_LINES = [ // [хэдэн минут үлдэхэд, юу гэх]
     [1, 'бараг боллоо!!! 🙀'],
     [3, 'дуугаа нээчихсэн үү? 🔊'],
-    [10, 'одоо битгий гараарай!! 🙀'],
     [180, 'удахгүй шүү, унтаж болохгүй ✨'],
   ];
   const SOOT_LINES = ['пуужин их чанга байлаа шүү 😵‍💫', 'тортогоо арилгаж чадахгүй л байна 😿', 'дахиад нисэх үү? би бол бэлэн 🚀', 'үс минь ингэж босдоггүй байсан юм 🙀'];
@@ -572,7 +571,7 @@ const NyLetters = (() => {
   const homeCat = () => {
     const stage = eveStage(), sooty = sootyDay === dalianNow().date, late = Date.now() - NEW_YEAR;
     mascot.classList.toggle('sooty', sooty);
-    mascot.classList.toggle('thrilled', !!stage && stage[0] <= 10);
+    mascot.classList.toggle('thrilled', !!stage && NEW_YEAR - Date.now() <= 600000);
     if (stage || (late >= 0 && late < 2 * 3600000)) mascot.classList.remove('sleeping');
     if (!stage || stage === toldStage || mascot.classList.contains('hidden') || document.hidden) { stageWait = 0; return; }
     if (++stageWait > 40) { toldStage = stage; stageWait = 0; chat(stage[1]); } // «сайн уу» гэснийх нь дараа
